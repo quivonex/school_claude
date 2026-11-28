@@ -224,3 +224,37 @@ class FoodLog(models.Model):
     def __str__(self):
         return f"{self.school.school_name} - {self.date}"  # Updated to reflect no single student
 
+
+# ///////////////////////////////////////////////////////////////////////////
+# Batch 4: one row per student per academic year (class history / promotion)
+
+class StudentEnrollment(models.Model):
+    class Status(models.TextChoices):
+        STUDYING = 'STUDYING', 'Studying'
+        PROMOTED = 'PROMOTED', 'Promoted'
+        DETAINED = 'DETAINED', 'Detained'
+        LEFT = 'LEFT', 'Left'
+
+    school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, related_name='enrollments')
+    student = models.ForeignKey(StudentProfile, on_delete=models.CASCADE, related_name='enrollments')
+    academic_year = models.CharField(max_length=20)
+    classroom = models.ForeignKey(Classroom, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='enrollments')
+    standard = models.CharField(max_length=50, blank=True, default='')
+    division = models.CharField(max_length=50, blank=True, default='')
+    roll_number = models.CharField(max_length=10, blank=True, default='')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.STUDYING)
+    remarks = models.TextField(blank=True, default='')
+    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='student_enrollment_changes')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'student_enrollment'
+        unique_together = ('student', 'academic_year')
+        ordering = ['-academic_year']
+
+    def __str__(self):
+        return f"{self.student} - {self.academic_year} - {self.status}"
+

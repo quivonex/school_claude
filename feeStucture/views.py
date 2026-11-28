@@ -66,7 +66,8 @@ class FeeRecordCreateAPIView(APIView):
             fee_record.save()
 
             response_data = FeeRecordDetailSerializer(fee_record).data
-            response_data['class'] = fee_record.student.standard
+            # Batch 4: the class this fee record was for (not the student's current class)
+            response_data['class'] = (fee_record.fee_structure.standard if fee_record.fee_structure_id else None) or fee_record.student.standard
             response_data['total_amount'] = total_fee
 
             return Response(response_data, status=status.HTTP_201_CREATED)

@@ -1,3 +1,4 @@
+from school_attendance.academic_year import find_classroom
 from django.forms import ValidationError
 from django.shortcuts import get_object_or_404, render
 
@@ -316,8 +317,8 @@ class ExamSubjectCreateView(APIView):
                 "status": "error"
             }, status=status.HTTP_400_BAD_REQUEST)
 
-         # Get the corresponding classroom
-        classroom = Classroom.objects.filter(standard=standard, division=division).first()
+         # Get the corresponding classroom (batch 4: the exam's school + academic year)
+        classroom = exam_classroom(request, exam_id, standard, division)
         if not classroom:
             return Response({
                 "msg": "Classroom not found for the given standard and division.",
@@ -460,7 +461,7 @@ class ExamSubjectUpdateView(APIView):
 
         data = request.data.copy()
         if standard and division:
-            classroom = Classroom.objects.filter(standard=standard, division=division).first()
+            classroom = exam_classroom(request, exam_id, standard, division)  # batch 4
             if not classroom:
                 return Response({
                     "msg": "Classroom not found for the given standard and division.",
@@ -744,7 +745,7 @@ class MarksheetTableView(APIView):
                     "status": "error"
                 }, status=status.HTTP_400_BAD_REQUEST)
 
-            classroom = Classroom.objects.filter(standard=standard, division=division).first()
+            classroom = exam_classroom(request, Term_Exam, standard, division)  # batch 4
             if not classroom:
                 return Response({
                     "msg": "Classroom not found for the given standard and division.",
@@ -844,14 +845,19 @@ def teacher_marks_denied(teacher, marks_data):
     from school_homework.models import TeacherSubjectDetails
     from student_profile.models import StudentProfile
 
+    from .models import ExamSubject
+
     for entry in marks_data or []:
         student = StudentProfile.objects.filter(id=entry.get("student_id")).select_related("classroom").first()
         if student is None:
             continue  # the normal flow below reports unknown students
-        classroom = student.classroom
-        if classroom is not None and classroom.class_teacher_id == teacher.id:
-            continue
         for subject_marks in entry.get("subjects", []):
+            # Batch 4: the classroom the EXAM was for (so last year's teacher can still
+            # correct last year's marks after promotion); else the student's current class.
+            exam_subject = ExamSubject.objects.filter(id=subject_marks.get("exam_subject_id")).first()
+            classroom = (exam_subject.classroom if exam_subject and exam_subject.classroom_id else student.classroom)
+            if classroom is not None and classroom.class_teacher_id == teacher.id:
+                continue
             allowed = TeacherSubjectDetails.objects.filter(
                 teacher=teacher, subject_id=subject_marks.get("subject_id"),
                 classroom=classroom, is_active=True,
@@ -1508,4 +1514,47 @@ class ExamTimetableFilterView(APIView):
 
         except Exception as e:
             return Response({"success": False, "error": str(e)}, status=400)
+
+
+# =====================================================================================
+# Batch 4: current academic year + year-aware classroom lookup for exams
+# =====================================================================================
+from django.db import transaction as db_transaction
+
+
+def exam_classroom(request, exam_id, standard, division):
+    """Classroom of standard + division in the exam's school and academic year."""
+    exam = ExamMaster.objects.filter(id=exam_id).select_related("year").first() if exam_id else None
+    school = (exam.school_id if exam and exam.school_id else None) \
+        or request.data.get("school") or request.data.get("school_id") or getattr(request.user, "school_id", None)
+    year = (exam.year.year_range if exam and exam.year_id else None) or request.data.get("academic_year")
+    return find_classroom(school, standard, division, year)
+
+
+class AcademicYearSetCurrentView(APIView):
+    """POST marksheet/year_set_current/ {"id": 4} -> this year becomes the school's CURRENT year."""
+
+    def post(self, request):
+        year = AcademicYear.objects.filter(id=request.data.get("id")).first()
+        if year is None:
+            return Response({"status": "error", "msg": "Academic year not found."}, status=status.HTTP_404_NOT_FOUND)
+        if request.user.role != "SUPERADMIN" and year.school_id != request.user.school_id:
+            return Response({"status": "error", "msg": "You can only change your own school's year."},
+                            status=status.HTTP_403_FORBIDDEN)
+        with db_transaction.atomic():
+            AcademicYear.objects.filter(school_id=year.school_id, is_current=True).exclude(pk=year.pk).update(is_current=False)
+            year.is_current = True
+            year.save(update_fields=["is_current", "updated_at"])
+        return Response({"status": "success", "msg": f"{year.year_range} is now the current academic year.",
+                         "data": AcademicYearSerializer(year).data}, status=status.HTTP_200_OK)
+
+
+class AcademicYearCurrentView(APIView):
+    """POST marksheet/year_current/ {"school": 1} -> the school's current academic year (or null)."""
+
+    def post(self, request):
+        school = request.data.get("school") or getattr(request.user, "school_id", None)
+        year = AcademicYear.objects.filter(school=school, is_current=True).first() if school else None
+        return Response({"status": "success", "msg": "Current academic year.",
+                         "data": AcademicYearSerializer(year).data if year else None}, status=status.HTTP_200_OK)
 

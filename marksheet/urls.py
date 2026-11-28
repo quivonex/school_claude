@@ -42,4 +42,7 @@ urlpatterns = [
     # ExamTimetableFilterView
     
    
+    # Batch 4: current academic year
+    path('year_set_current/', views.AcademicYearSetCurrentView.as_view()),
+    path('year_current/', views.AcademicYearCurrentView.as_view()),
 ]

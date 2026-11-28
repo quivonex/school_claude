@@ -34,4 +34,7 @@ urlpatterns = [
     path('foodlog/retrieve/', views.FoodLogRetrieveOneView.as_view()),
     path('foodlog/login/', views.FoodLogRetrieveAllView.as_view()),
 
+    # Batch 4: promotion + class history
+    path("promote/", views.PromoteStudentsView.as_view()),
+    path("enrollment_history/", views.StudentEnrollmentHistoryView.as_view()),
 ]

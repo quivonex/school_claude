@@ -6,6 +6,8 @@ class AcademicYear(models.Model):
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, null=True, blank=True,)
     year_range = models.CharField(max_length=9)  # e.g., "2024-2025"
     is_active = models.BooleanField(default=True)
+    # Batch 4: exactly one year per school is the CURRENT one (marksheet/year_set_current/)
+    is_current = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True,null=True, blank=True,)
     updated_at = models.DateTimeField(auto_now=True,null=True, blank=True,)
     flag = models.BooleanField(default=True)

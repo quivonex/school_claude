@@ -415,7 +415,10 @@ class LeavePolicy(models.Model):
     role =  models.CharField(max_length=100)
     sick_leave = models.IntegerField(default=0)
     casual_leave = models.IntegerField(default=0)
-    personal_leave = models.IntegerField(default=0)
+    personal_leave = models.IntegerField(default=0)   # = teacher's paid leave
+    # Batch 4: at the year rollover, carry unused paid leave into the new year?
+    carry_forward_paid_leave = models.BooleanField(default=False)
+    max_carry_forward = models.PositiveIntegerField(default=0, help_text="0 = no limit")
 
     def __str__(self):
-        return f"Leave Policy for {self.role.name}"
+        return f"Leave Policy for {self.role}"

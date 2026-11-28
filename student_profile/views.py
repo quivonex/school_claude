@@ -1,3 +1,4 @@
+from school_attendance.academic_year import find_classroom, get_classroom
 from accounts.utils import audit_kwargs
 import io
 import barcode
@@ -60,7 +61,8 @@ class StudentProfileCreateView(APIView):
         print("standard",standard)
         print("division",division)
 
-        classroom = Classroom.objects.filter(standard=standard, division=division, school=school_obj).first()
+        # Batch 4: year-aware (body academic_year, else the school's current year)
+        classroom = find_classroom(school_obj, standard, division, request.data.get("academic_year"))
 
         if not classroom:
             return Response(
@@ -129,6 +131,7 @@ class StudentProfileCreateView(APIView):
         if serializer.is_valid():
             
             student_profile = serializer.save(**audit_kwargs(request, 'created_by'))
+            record_enrollment(student_profile, student_profile.classroom, StudentEnrollment.Status.STUDYING, request.user)
             qr_code_url = generate_student_qr(student_profile.id)
             # assign_roll_numbers(standard, division, school_id)
             return Response(
@@ -180,11 +183,8 @@ class StudentProfileRetrieveView(APIView):
         ]))
 
         # ✅ Get classroom details
-        classroom = Classroom.objects.filter(
-            standard=student.standard,
-            division=student.division,
-            school_id=school_id
-        ).first()
+        # Batch 4: the student's own classroom first (year-aware fallback)
+        classroom = student.classroom or find_classroom(school_id, student.standard, student.division)
 
         # ✅ Get class teacher details
         class_teacher_name = "No Teacher Assigned"
@@ -259,11 +259,7 @@ class StudentProfileRetrieve(APIView):
         ]))
 
         # ✅ Get classroom details
-        classroom = Classroom.objects.filter(
-            standard=standard,
-            division=division,
-            school_id=school_id
-        ).first()
+        classroom = find_classroom(school_id, standard, division, request.data.get("academic_year"))  # batch 4
 
         # ✅ Get class teacher details
         class_teacher_name = "No Teacher Assigned"
@@ -500,7 +496,7 @@ class UpdateStudentProfileAPIView(APIView):
                 "message": "StudentProfile not found."
             }, status=status.HTTP_404_NOT_FOUND)
 
-        classroom = Classroom.objects.filter(standard=standard, division=division, school_id=school_id).first()
+        classroom = find_classroom(school_id, standard, division, request.data.get("academic_year"))  # batch 4
         data = request.data.copy()
         if classroom:
             print("class",classroom)
@@ -776,7 +772,8 @@ class GenerateRollNumberView(APIView):
 
         # Fetch classroom
         try:
-            classroom = Classroom.objects.get(standard=standard, division=division)
+            classroom = get_classroom(request.data.get("school") or request.user.school_id, standard, division,
+                                      request.data.get("academic_year"))  # batch 4: school + year aware
         except Classroom.DoesNotExist:
             return Response(
                 {"error": "No classroom found for the specified standard and division."},
@@ -1853,4 +1850,199 @@ class FoodLogRetrieveAllView(APIView):
         logs = FoodLog.objects.filter(school=school)
         serializer = FoodLogSerializer(logs, many=True)
         return Response(serializer.data)
+
+
+# =====================================================================================
+# Batch 4: student promotion + class history
+# =====================================================================================
+from django.db import transaction
+from django.utils import timezone as dj_timezone
+
+from accounts.utils import is_admin
+from school_attendance.academic_year import same_year
+from .models import StudentEnrollment
+from .serializers import StudentEnrollmentSerializer
+
+ROLL_SORT_KEYS = {  # same choices as GenerateRollNumberView
+    "surname": "last_name",
+    "first_name": "first_name",
+    "student_first_name": "first_name",
+    "mother_first_name": "mother_full_name",
+}
+
+
+def record_enrollment(student, classroom, status_value, user=None, academic_year=None, remarks=""):
+    """Create/update the student's class-history row for one academic year."""
+    year = academic_year or (classroom.academic_year if classroom else "") or student.academic_year or ""
+    if not year:
+        return None
+    enrollment, _ = StudentEnrollment.objects.update_or_create(
+        student=student, academic_year=year,
+        defaults={
+            "school_id": student.school_id,
+            "classroom": classroom,
+            "standard": classroom.standard if classroom else student.standard,
+            "division": classroom.division if classroom else student.division,
+            "roll_number": student.roll_number or "",
+            "status": status_value,
+            "remarks": remarks or "",
+            "changed_by": user if (user is not None and user.is_authenticated) else None,
+        },
+    )
+    return enrollment
+
+
+def renumber_classroom(classroom, roll_number_type="surname"):
+    """Roll numbers 001, 002, ... sorted by the chosen name (same rule as generate-roll-number/)."""
+    sort_key = ROLL_SORT_KEYS.get(roll_number_type or "surname", "last_name")
+    students = StudentProfile.objects.filter(classroom=classroom, is_active=True).order_by(
+        sort_key, "last_name", "first_name", "id")
+    for index, student in enumerate(students, start=1):
+        number = f"{index:03d}"
+        if student.roll_number != number:
+            student.roll_number = number
+            student.save(update_fields=["roll_number"])
+        StudentEnrollment.objects.filter(student=student, classroom=classroom).update(roll_number=number)
+
+
+def _int_list(value):
+    if value in (None, ""):
+        return []
+    if not isinstance(value, (list, tuple)):
+        value = str(value).split(",")
+    return [int(v) for v in value if str(v).strip().isdigit()]
+
+
+class PromoteStudentsView(APIView):
+    """
+    POST student_prof/promote/   (admin, super admin, or the CLASS TEACHER of from_classroom)
+
+        {
+          "from_classroom": 12,          # this year's class, e.g. 5 A 2025-2026
+          "to_classroom": 30,            # next year's class, e.g. 6 A 2026-2027
+          "detained": [5, 9],            # optional: repeat the same standard next year
+          "detained_to_classroom": 31,   # optional: default = same standard + division in to_classroom's year
+          "left": [7],                   # optional: left the school -> inactive, login turned off
+          "roll_number_type": "surname", # surname | first_name | mother_first_name
+          "remarks": "Annual promotion"
+        }
+
+    Every other active student of from_classroom is PROMOTED. Student id, register
+    number, login, documents and all old attendance / marks / fees stay as they are;
+    each student gets a class-history row per year (StudentEnrollment).
+    Fee records for the new year are NOT created (the admin decides).
+    """
+
+    def post(self, request):
+        data = request.data
+        from_id, to_id = data.get("from_classroom"), data.get("to_classroom")
+        if not from_id or not to_id:
+            return Response({"status": "error", "msg": "from_classroom and to_classroom are required."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        from_class = Classroom.objects.filter(id=from_id).first()
+        to_class = Classroom.objects.filter(id=to_id).first()
+        if from_class is None or to_class is None:
+            return Response({"status": "error", "msg": "Classroom not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        # ---- who may promote
+        user = request.user
+        if user.role != "SUPERADMIN" and from_class.school_id != user.school_id:
+            return Response({"status": "error", "msg": "You can only promote students of your own school."},
+                            status=status.HTTP_403_FORBIDDEN)
+        if not is_admin(request):
+            own = getattr(user.profile, "pk", None)
+            if user.role != "TEACHER" or from_class.class_teacher_id != own:
+                return Response({"status": "error", "msg": "Only an admin or the class teacher can promote this class."},
+                                status=status.HTTP_403_FORBIDDEN)
+
+        # ---- checks
+        if to_class.school_id != from_class.school_id:
+            return Response({"status": "error", "msg": "Both classrooms must belong to the same school."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if same_year(from_class.academic_year, to_class.academic_year):
+            return Response({"status": "error", "msg": "to_classroom must be in the next academic year."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        students = list(StudentProfile.objects.filter(classroom=from_class, is_active=True))
+        class_ids = {s.id for s in students}
+        detained, left = set(_int_list(data.get("detained"))), set(_int_list(data.get("left")))
+        unknown = sorted((detained | left) - class_ids)
+        if unknown:
+            return Response({"status": "error", "msg": "These students are not active in from_classroom.",
+                             "data": {"student_ids": unknown}}, status=status.HTTP_400_BAD_REQUEST)
+        if detained & left:
+            return Response({"status": "error", "msg": "A student cannot be both detained and left.",
+                             "data": {"student_ids": sorted(detained & left)}}, status=status.HTTP_400_BAD_REQUEST)
+
+        detained_class = None
+        if detained:
+            if data.get("detained_to_classroom"):
+                detained_class = Classroom.objects.filter(id=data.get("detained_to_classroom"),
+                                                          school_id=from_class.school_id).first()
+            else:
+                detained_class = find_classroom(from_class.school_id, from_class.standard, from_class.division,
+                                                to_class.academic_year)
+            if detained_class is None or detained_class.standard != from_class.standard \
+                    or same_year(detained_class.academic_year, from_class.academic_year):
+                return Response({"status": "error",
+                                 "msg": (f"Create classroom {from_class.standard} {from_class.division} for "
+                                         f"{to_class.academic_year} (or pass detained_to_classroom) for detained students.")},
+                                status=status.HTTP_400_BAD_REQUEST)
+
+        roll_type = data.get("roll_number_type") or "surname"
+        if roll_type not in ROLL_SORT_KEYS:
+            return Response({"status": "error", "msg": "roll_number_type must be surname, first_name or mother_first_name."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        remarks = data.get("remarks") or ""
+
+        # ---- promote
+        result = {"promoted": [], "detained": [], "left": []}
+        with transaction.atomic():
+            for student in students:
+                if student.id in left:
+                    record_enrollment(student, from_class, StudentEnrollment.Status.LEFT, user, remarks=remarks)
+                    student.is_active = False            # also turns the login off (accounts signal)
+                    student.school_left_date = student.school_left_date or dj_timezone.localdate()
+                    student.reason_left_school = student.reason_left_school or remarks
+                    student.save()
+                    result["left"].append(student.id)
+                    continue
+
+                target = detained_class if student.id in detained else to_class
+                old_status = StudentEnrollment.Status.DETAINED if student.id in detained else StudentEnrollment.Status.PROMOTED
+                record_enrollment(student, from_class, old_status, user, remarks=remarks)
+                student.classroom = target
+                student.standard = target.standard
+                student.division = target.division
+                student.academic_year = target.academic_year
+                student.save()
+                record_enrollment(student, target, StudentEnrollment.Status.STUDYING, user)
+                result["detained" if student.id in detained else "promoted"].append(student.id)
+
+            renumber_classroom(to_class, roll_type)
+            if detained_class is not None and detained_class.id != to_class.id:
+                renumber_classroom(detained_class, roll_type)
+
+        return Response({
+            "status": "success",
+            "msg": (f"{len(result['promoted'])} promoted, {len(result['detained'])} detained, "
+                    f"{len(result['left'])} left."),
+            "data": {**result, "to_classroom": to_class.id,
+                     "detained_classroom": detained_class.id if detained_class else None},
+        }, status=status.HTTP_200_OK)
+
+
+class StudentEnrollmentHistoryView(APIView):
+    """POST student_prof/enrollment_history/ {"student_id": 5} -> class history, newest year first."""
+
+    def post(self, request):
+        student_id = request.data.get("student_id")
+        if not student_id:
+            return Response({"status": "error", "msg": "student_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        student = StudentProfile.objects.filter(id=student_id).first()
+        if student is None:
+            return Response({"status": "error", "msg": "Student not found."}, status=status.HTTP_404_NOT_FOUND)
+        rows = StudentEnrollment.objects.filter(student=student).select_related("classroom")
+        return Response({"status": "success", "msg": "Class history retrieved.",
+                         "data": StudentEnrollmentSerializer(rows, many=True).data}, status=status.HTTP_200_OK)
 

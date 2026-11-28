@@ -98,9 +98,15 @@ class TeacherSubjectDetails(models.Model):
     teacher = models.ForeignKey(teacherProfile, on_delete=models.CASCADE)
     subject = models.ForeignKey(SubjectMaster, on_delete=models.CASCADE)
     classroom = models.ForeignKey(Classroom, on_delete=models.CASCADE)
+    # Batch 4: the year this assignment is for (filled from the classroom when empty)
+    academic_year = models.CharField(max_length=20, blank=True, default='')
     is_active = models.BooleanField(default=True)
     flag = models.BooleanField(default=True)
-    
+
+    def save(self, *args, **kwargs):
+        if not self.academic_year and self.classroom_id:
+            self.academic_year = self.classroom.academic_year or ''
+        super().save(*args, **kwargs)
 
     class Meta:
         db_table = "teacher_subject_details"

@@ -1,3 +1,4 @@
+from school_attendance.academic_year import get_classroom
 from django.forms import ValidationError
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -139,7 +140,7 @@ class BulkCreateTeacherTimetableView(APIView):
 
                     # ✅ Retrieve Classroom based on standard & division
                     try:
-                        classroom = Classroom.objects.get(school=school, standard=standard, division=division)
+                        classroom = get_classroom(school, standard, division, entry.get('academic_year'))  # batch 4
                     except Classroom.DoesNotExist:
                         errors.append(f"Classroom not found for Standard {standard}, Division {division} in School ID {school_id}.")
                         continue
@@ -530,7 +531,7 @@ class CreateHomeworkView(APIView):
 
         # Retrieve classroom based on standard & division
         try:
-            classroom = Classroom.objects.get(school=school, standard=standard, division=division)
+            classroom = get_classroom(school, standard, division, request.data.get('academic_year'))  # batch 4
         except Classroom.DoesNotExist:
             return Response({
                 "msg": f"Classroom not found for Standard {standard}, Division {division} in School ID {school_id}.",

@@ -29,4 +29,7 @@ urlpatterns = [
     path('teacher_report/create/',views.TeacherPaymentPDFView.as_view(), name='teacher_payment-create'),
 
 
+    # Batch 4: teacher year rollover + leave history
+    path('year_rollover/', views.TeacherYearRolloverView.as_view()),
+    path('leave_history/', views.TeacherLeaveHistoryView.as_view()),
 ]

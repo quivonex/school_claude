@@ -1,3 +1,4 @@
+from school_attendance.academic_year import find_classroom, get_classroom
 from accounts.utils import is_admin, own_profile_id
 from django.forms import ValidationError
 from rest_framework.views import APIView
@@ -392,9 +393,8 @@ class student_leave_appCreateView(APIView):
             print(f"Student Standard: {student_standard}, Division: {student_division}")
 
             # Get classroom details and find class teacher
-            classroom = Classroom.objects.filter(
-                standard__iexact=student_standard, division__iexact=student_division
-            ).first()
+            # Batch 4: the student's own classroom (year + school aware fallback)
+            classroom = student.classroom or find_classroom(student.school_id, student_standard, student_division)
 
             if not classroom:
                 return Response(
@@ -706,7 +706,7 @@ class ClassTeacherLeaveApprovalView(APIView):
 
             # Get classroom details
             try:
-                classroom = Classroom.objects.get(standard=student.standard, division=student.division)
+                classroom = student.classroom or get_classroom(student.school_id, student.standard, student.division)  # batch 4
             except Classroom.DoesNotExist:
                 return Response(
                     {'msg': 'Classroom not found for the student.', 'status': 'error'},

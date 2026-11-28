@@ -107,6 +107,18 @@ class teacher_paymentDetailsSerializer(serializers.ModelSerializer):
         model =teacher_paymentDetails
         fields = '__all__'
 
+    def validate(self, attrs):
+        # Batch 4: one salary record per teacher per year
+        teacher = attrs.get('teacher', getattr(self.instance, 'teacher', None))
+        year = attrs.get('year', getattr(self.instance, 'year', None))
+        if teacher is not None:
+            qs = teacher_paymentDetails.objects.filter(teacher=teacher, year=year)
+            if self.instance is not None:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError({'year': ['Salary details for this teacher and year already exist.']})
+        return attrs
+
 
 
 from rest_framework import serializers
@@ -117,3 +129,14 @@ class teacher_Payment_reportSerializer(serializers.ModelSerializer):
     class Meta:
         model =teacher_Payment_report
         fields = '__all__'
+
+
+# Batch 4: leave balance per academic year
+from .models import TeacherLeaveBalance
+
+
+class TeacherLeaveBalanceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TeacherLeaveBalance
+        fields = '__all__'
+

@@ -1,3 +1,4 @@
+from school_attendance.academic_year import current_year_label, year_variants
 from accounts.utils import audit_kwargs
 # ============================ IMPORTS ============================
 
@@ -465,6 +466,9 @@ class TeacherLoginView(APIView):
         school = get_object_or_404(schoolDetails, id=teacher.school_id, flag=True, is_active=True)
 
         classroom = Classroom.objects.filter(class_teacher=teacher.id)
+        current = current_year_label(teacher.school_id)  # batch 4: only this year's classes
+        if current and classroom.filter(academic_year__in=year_variants(current)).exists():
+            classroom = classroom.filter(academic_year__in=year_variants(current))
         class_serializer = ClassroomSerializer(classroom, context={'request': request}, many=True)
 
         teacher_name = " ".join(
@@ -1149,3 +1153,137 @@ class TeacherPaymentPDFView(APIView):
         return response
 
 # ////
+
+
+# =====================================================================================
+# Batch 4: teacher year rollover + leave history
+# =====================================================================================
+from django.db import transaction as db_transaction
+
+from school_attendance.academic_year import same_year, start_year
+from school_homework.models import TeacherSubjectDetails
+from school_profile.models import LeavePolicy
+from .models import TeacherLeaveBalance, teacher_paymentDetails as TeacherPayment
+from .serializers import TeacherLeaveBalanceSerializer
+
+SALARY_FIELDS = ('uan_number', 'esic_number', 'pf_number', 'basic_salary', 'hra', 'conveyance_allowance',
+                 'special_allowance', 'salary_difference')
+
+
+class TeacherYearRolloverView(APIView):
+    """
+    POST teacher_profile/year_rollover/   (admin / super admin)
+
+        {
+          "from_year": "2025-2026",
+          "to_year": "2026-2027",
+          "school": 1,                       # super admin only (admins: their own school)
+          "copy_class_teachers": true,       # 5 A (old) teacher -> 5 A (new) if it has none
+          "copy_subject_assignments": true,  # teacher-subject-class rows -> matching new classes
+          "reset_leave": true,               # balances from LeavePolicy (+ carry-forward setting)
+          "copy_salary": true                # new year's salary record copied from the old one
+        }
+
+    Create next year's classrooms first. Safe to run twice: nothing is copied or
+    reset again for teachers / classes that were already rolled over.
+    """
+
+    def post(self, request):
+        data = request.data
+        from_year, to_year = (data.get('from_year') or '').strip(), (data.get('to_year') or '').strip()
+        if not from_year or not to_year or same_year(from_year, to_year):
+            return Response({'status': 'error', 'msg': 'from_year and to_year (different years) are required.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        school_id = data.get('school') if request.user.role == 'SUPERADMIN' else request.user.school_id
+        if not school_id:
+            return Response({'status': 'error', 'msg': 'school is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        def flag(name):
+            return str(data.get(name, True)).lower() not in ('false', '0', 'no')
+
+        old_classes = Classroom.objects.filter(school_id=school_id, academic_year__in=year_variants(from_year))
+        new_classes = {(c.standard.strip().lower(), c.division.strip().lower()): c
+                       for c in Classroom.objects.filter(school_id=school_id, academic_year__in=year_variants(to_year))}
+        if not new_classes:
+            return Response({'status': 'error', 'msg': f'Create the classrooms for {to_year} first.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        def next_class(old):
+            return new_classes.get((old.standard.strip().lower(), old.division.strip().lower()))
+
+        summary = {'class_teachers_copied': 0, 'subject_assignments_copied': 0, 'leave_reset': 0,
+                   'salary_copied': 0, 'classes_without_next_year': [], 'teachers_without_leave_policy': [],
+                   'teachers_already_rolled_over': []}
+
+        with db_transaction.atomic():
+            for old in old_classes:
+                new = next_class(old)
+                if new is None:
+                    summary['classes_without_next_year'].append(f'{old.standard} {old.division}')
+                    continue
+                if flag('copy_class_teachers') and old.class_teacher_id and not new.class_teacher_id:
+                    new.class_teacher_id = old.class_teacher_id
+                    new.save(update_fields=['class_teacher'])
+                    summary['class_teachers_copied'] += 1
+                if flag('copy_subject_assignments'):
+                    for row in TeacherSubjectDetails.objects.filter(classroom=old, is_active=True):
+                        _, created = TeacherSubjectDetails.objects.get_or_create(
+                            school_id=row.school_id, teacher_id=row.teacher_id, subject_id=row.subject_id,
+                            classroom=new, defaults={'academic_year': new.academic_year})
+                        summary['subject_assignments_copied'] += int(created)
+
+            teachers = teacherProfile.objects.filter(school_id=school_id, is_active=True)
+            for teacher in teachers:
+                if flag('reset_leave'):
+                    if TeacherLeaveBalance.objects.filter(teacher=teacher, academic_year=to_year).exists():
+                        summary['teachers_already_rolled_over'].append(teacher.id)
+                    else:
+                        policy = LeavePolicy.objects.filter(school_id=school_id, role__iexact=teacher.role).first()
+                        if policy is None:
+                            summary['teachers_without_leave_policy'].append(teacher.id)
+                        else:
+                            TeacherLeaveBalance.objects.update_or_create(
+                                teacher=teacher, academic_year=from_year,
+                                defaults={'school_id': school_id,
+                                          'closing_sick_leave': teacher.no_sick_leave or 0,
+                                          'closing_casual_leave': teacher.no_casual_leave or 0,
+                                          'closing_paid_leave': teacher.no_paid_leave or 0})
+                            carry = (teacher.no_paid_leave or 0) if policy.carry_forward_paid_leave else 0
+                            if policy.max_carry_forward:
+                                carry = min(carry, policy.max_carry_forward)
+                            teacher.no_sick_leave = max(policy.sick_leave, 0)
+                            teacher.no_casual_leave = max(policy.casual_leave, 0)
+                            teacher.no_paid_leave = max(policy.personal_leave, 0) + carry
+                            teacher.save(update_fields=['no_sick_leave', 'no_casual_leave', 'no_paid_leave'])
+                            TeacherLeaveBalance.objects.create(
+                                teacher=teacher, school_id=school_id, academic_year=to_year,
+                                opening_sick_leave=teacher.no_sick_leave,
+                                opening_casual_leave=teacher.no_casual_leave,
+                                opening_paid_leave=teacher.no_paid_leave)
+                            summary['leave_reset'] += 1
+
+                if flag('copy_salary'):
+                    new_year, old_year = start_year(to_year), start_year(from_year)
+                    if new_year and not TeacherPayment.objects.filter(teacher=teacher, year=new_year).exists():
+                        source = (TeacherPayment.objects.filter(teacher=teacher, year=old_year).order_by('-id').first()
+                                  or TeacherPayment.objects.filter(teacher=teacher).order_by('-year', '-id').first())
+                        if source is not None:
+                            TeacherPayment.objects.create(teacher=teacher, year=new_year,
+                                                          **{f: getattr(source, f) for f in SALARY_FIELDS})
+                            summary['salary_copied'] += 1
+
+        return Response({'status': 'success', 'msg': f'Teacher rollover {from_year} -> {to_year} done.',
+                         'data': summary}, status=status.HTTP_200_OK)
+
+
+class TeacherLeaveHistoryView(APIView):
+    """POST teacher_profile/leave_history/ {"teacher_id": 3} -> opening / closing balance per year."""
+
+    def post(self, request):
+        teacher_id = request.data.get('teacher_id')
+        if not teacher_id:
+            return Response({'status': 'error', 'msg': 'teacher_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        rows = TeacherLeaveBalance.objects.filter(teacher_id=teacher_id)
+        return Response({'status': 'success', 'msg': 'Leave history retrieved.',
+                         'data': TeacherLeaveBalanceSerializer(rows, many=True).data}, status=status.HTTP_200_OK)
+

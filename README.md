@@ -1,5 +1,7 @@
 # School Backend – Batch 1
 
+> **Batch 4 applied:** academic-year rollover (student promotion, teacher rollover, class history). See **[BATCH_4.md](BATCH_4.md)**. This batch adds migrations.
+>
 > **Batch 3 applied:** roles and school scoping. See **[BATCH_3.md](BATCH_3.md)**; the role table is `accounts/access_policy.py`.
 >
 > **Batch 2 applied:** every API now needs a JWT except the public list. See **[BATCH_2.md](BATCH_2.md)** for the changes, public endpoints and the updated app status. The table in section 3 below is the batch 1 status.

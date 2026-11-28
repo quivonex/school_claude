@@ -435,6 +435,14 @@ POLICY = {
     'college/Department/update/':     SUPERADMIN_ONLY,
     'college/Department/retrive/':    STAFF_READ,
     'college/Department/retriveAll/': STAFF_READ,
+
+    # ---- batch 4: academic-year rollover -------------------------------------
+    'marksheet/year_set_current/':           ADMINS,
+    'marksheet/year_current/':               EVERYONE_READ,
+    'student_prof/promote/':                 TEACHER_WRITE,    # admin, or the class teacher of from_classroom
+    'student_prof/enrollment_history/':      SCHOOL_ALL_READ,  # students: own history only
+    'teacher_profile/year_rollover/':        ADMINS,
+    'teacher_profile/leave_history/':        STAFF_READ,
 }
 
 # Endpoints where a TEACHER may only send their OWN teacher id (teacher / teacher_id):

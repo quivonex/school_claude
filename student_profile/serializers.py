@@ -94,3 +94,14 @@ class FoodLogSerializer(serializers.ModelSerializer):
         model = FoodLog
         fields = '__all__'
   
+
+
+# Batch 4: class history
+from .models import StudentEnrollment
+
+
+class StudentEnrollmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StudentEnrollment
+        fields = '__all__'
+

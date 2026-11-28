@@ -206,8 +206,9 @@ from decimal import Decimal
 # from teacher_profile.models import teacherProfile
 
 class teacher_paymentDetails(models.Model):
-   
-    teacher = models.OneToOneField(teacherProfile, on_delete=models.CASCADE)
+    # Batch 4: ForeignKey (was OneToOne) -> one salary record per teacher per year.
+    # Duplicate (teacher, year) is refused by teacher_paymentDetailsSerializer.
+    teacher = models.ForeignKey(teacherProfile, on_delete=models.CASCADE, related_name='payment_details')
     year = models.IntegerField(null=True)
     uan_number = models.CharField(max_length=50, blank=True, null=True)
     esic_number = models.CharField(max_length=50, blank=True, null=True)
@@ -260,4 +261,27 @@ def __str__(self):
         return self.basic_salary # New field for overtime total in rupees
 
 
+# ////////////////////////////////////////////////////////////////////
+# Batch 4: leave balance per academic year (written by the teacher year rollover)
+
+class TeacherLeaveBalance(models.Model):
+    school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, null=True, blank=True)
+    teacher = models.ForeignKey(teacherProfile, on_delete=models.CASCADE, related_name='leave_balances')
+    academic_year = models.CharField(max_length=20)
+    opening_sick_leave = models.PositiveIntegerField(default=0)
+    opening_casual_leave = models.PositiveIntegerField(default=0)
+    opening_paid_leave = models.PositiveIntegerField(default=0)
+    closing_sick_leave = models.PositiveIntegerField(null=True, blank=True)   # filled when the year is closed
+    closing_casual_leave = models.PositiveIntegerField(null=True, blank=True)
+    closing_paid_leave = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'teacher_leave_balance'
+        unique_together = ('teacher', 'academic_year')
+        ordering = ['-academic_year']
+
+    def __str__(self):
+        return f"{self.teacher} - {self.academic_year}"
 
