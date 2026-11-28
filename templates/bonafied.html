@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Bonafide Certificate</title>
+  <style>
+    body {
+      font-family: 'Mangal', sans-serif;
+      /* margin: 40px; */
+      line-height: 1.4;
+    }
+    header {
+      text-align: center;
+      /* margin-bottom: 20px; */
+    }
+    header h1 {
+      margin: 0;
+      font-size: 25px;
+      text-transform: uppercase;
+    }
+    header h2 {
+      margin: 5px 0;
+      font-size: 28px;
+      text-decoration: none;
+    }
+    header h3 {
+      margin: 5px 0;
+      font-size: 28px;
+    }
+    .meta {
+      text-align: right;
+      font-size: 17px;
+      font-weight: bold;
+      /* margin-bottom: 20px; */
+    }
+    .certificate-title {
+      text-align: center;
+      font-size: 25px;
+      text-decoration: none;
+      font-weight: bold;
+      /* margin-bottom: 20px; */
+    }
+    /* .content {
+      font-size: 17px;
+    } */
+    .content p {
+      margin: 12px 0;
+      text-align: justify;
+      font-size: 19px;
+    }
+    .footer {
+      /* margin-top: 40px; */
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+    .footer .left {
+      width: 50%;
+    }
+    .footer .right {
+      text-align: right;
+      width: 50%;
+    }
+    .main{
+      border:2px solid black;
+      padding:20px;
+      width:680px;
+      position:relative;
+      right:50px;
+    }
+    
+  </style>
+</head>
+<body>
+
+  <div class="main"> 
+  <!-- Header with school info -->
+  <header>
+    <h1 class="aa"><b>{{ trust.slogan}}</b></h1>
+     
+    <h2><b>{{ trust.name}}</b></h2>
+
+    <h3><b>{{ school.school_name }}{{ school.address }}</b></h3>
+
+  </header>
+
+  <!-- Date and G.R.No -->
+  <div class="meta">
+    Date: {{ date }}<br/>
+    G.R. No.: {{ student.register_no }}
+  </div>
+
+  <!-- Title -->
+  <div class="certificate-title">
+    BONAFIDE CERTIFICATE
+  </div>
+
+  <!-- Certificate content -->
+  <div class="content">
+    <p>
+      This is to certify that KUMAR / KUMARI <b> {{ student.first_name }} {{ student.middle_name }} {{ student.last_name }}</b> 
+      studying in 
+      Std. <b>{{ student.standard }}</b> th Division <b>{{ student.division }}</b> 
+       is / was bonafide student of this high school during the year <b>{{ academic_year }}</b>. 
+      his / her date of birth in the general register is 
+      <b> {{ student.date_of_birth|date:"d/m/Y" }}</b>.
+    </p>
+    <p>
+      In words: <i>{{ student.first_name }}  {{ student.middle_name }} {{ student.last_name }} He / She belongs to 
+      <b>{{ student.caste }}</b> caste as per general register. His / Her progress 
+      in studies and conduct during that  period is / was satisfactory.He / She 
+      bears good moral character.
+    </p>
+
+    <p style="text-align: center;"> He / She has passed the   Examination held in the   </p>
+
+    <p>
+      <strong>Reason for issuing this certificate:</strong> {{ reason }}
+    </p>
+    
+  </div>
+
+  <!-- Footer with sign -->
+  <div class="footer">
+    <div class="left">
+     
+    </div>
+    <div class="right">
+      <p style="font-size: 20px;"><b>Head Master</b></p>
+      <!-- <p>_________________</p> -->
+    </div>
+  </div>
+
+</div> 
+</body>
+</html>
+
+
+
+

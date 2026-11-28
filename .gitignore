@@ -1,0 +1,35 @@
+# Sensitive Credentials & Environment Variables
+superuser/firebase-service-account.json
+*firebase-adminsdk*.json
+*service-account*.json
+.env
+.env.local
+.env.*.local
+
+# Node.js / Frontend Dependencies & Builds
+node_modules/
+dist/
+build/
+.next/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python Virtual Environments & Cache
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.sqlite3
+
+# IDEs & OS Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Django
+media/
+staticfiles/

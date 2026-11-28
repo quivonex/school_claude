@@ -1,0 +1,252 @@
+"""
+Django settings for school_attendance project.
+
+Secrets and machine specific values are read from environment variables
+(see .env.example in the project root). The defaults below are for local
+development only.
+"""
+
+import os
+from datetime import timedelta
+
+from django.core.exceptions import ImproperlyConfigured
+from pathlib import Path
+
+import pymysql
+
+pymysql.version_info = (1, 4, 6, 'final', 0)
+pymysql.install_as_MySQLdb()
+
+# Build paths inside the project like this: BASE_DIR / 'subdir'.
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load variables from <project>/.env if present (copy .env.example to .env).
+try:
+    from dotenv import load_dotenv
+    load_dotenv(BASE_DIR / '.env')
+except ImportError:  # python-dotenv not installed: use real environment variables
+    pass
+
+
+def env(name, default=None):
+    return os.environ.get(name, default)
+
+
+def env_bool(name, default=False):
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def env_list(name, default=''):
+    return [item.strip() for item in os.environ.get(name, default).split(',') if item.strip()]
+
+
+# SECURITY WARNING: set DJANGO_SECRET_KEY in production. It also signs the JWTs.
+SECRET_KEY = env(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-dev-only-change-me-)s5oqj(53=l8-rkq_q8!_4d*ct5xoyk9)5&nvgud',
+)
+
+# SECURITY WARNING: don't run with debug turned on in production!
+DEBUG = env_bool('DJANGO_DEBUG', True)
+
+ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', '*')
+CORS_ALLOW_ALL_ORIGINS = env_bool('CORS_ALLOW_ALL_ORIGINS', True)
+CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS', '')
+
+
+# Application definition
+
+INSTALLED_APPS = [
+    'django.contrib.admin',
+    'django.contrib.auth',
+    'django.contrib.contenttypes',
+    'django.contrib.sessions',
+    'django.contrib.messages',
+    'django.contrib.staticfiles',
+    'corsheaders',
+    'rest_framework',
+    'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
+    'accounts',
+    'school_profile',
+    'school_classroom',
+    'school_class_teacher',
+    'school_brochure',
+    'teachar_attendance',
+    'school_leave_calendar',
+    'student_addmission',
+    'student_profile',
+    'student_attendance',
+    'teachar_student_leave_app',
+    'school_homework',
+    'school_contact_us',
+    'update_app',
+    'school_emergency_numbers',
+    'bus',
+    'items',
+    'marksheet',
+    'library',
+    'Daily_Teacher',
+    'superuser',
+    'staff',
+    'state',
+    'feeStucture',
+    'college',
+]
+
+# One login table for every role (super admin, admin, teacher, student, staff, driver).
+AUTH_USER_MODEL = 'accounts.User'
+
+MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
+    'django.middleware.security.SecurityMiddleware',
+    'django.contrib.sessions.middleware.SessionMiddleware',
+    'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',
+    'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
+]
+
+ROOT_URLCONF = 'school_attendance.urls'
+
+TEMPLATES = [
+    {
+        'BACKEND': 'django.template.backends.django.DjangoTemplates',
+        'DIRS': [os.path.join(BASE_DIR, 'templates')],
+        'APP_DIRS': True,
+        'OPTIONS': {
+            'context_processors': [
+                'django.template.context_processors.debug',
+                'django.template.context_processors.request',
+                'django.contrib.auth.context_processors.auth',
+                'django.contrib.messages.context_processors.messages',
+            ],
+        },
+    },
+]
+
+WSGI_APPLICATION = 'school_attendance.wsgi.application'
+
+
+# Database
+DATABASES = {
+    'default': {
+        'ENGINE': env('DB_ENGINE', 'django.db.backends.mysql'),
+        'NAME': env('DB_NAME', 'demo_school'),
+        'HOST': env('DB_HOST', 'localhost'),
+        'PORT': env('DB_PORT', '3306'),
+        'USER': env('DB_USER', 'root'),
+        'PASSWORD': env('DB_PASSWORD', 'root'),
+    }
+}
+
+
+# Django REST framework + JWT
+#
+# Batch 1: every request is *authenticated* by JWT when a token is sent, and
+# every login endpoint issues tokens. The default permission stays AllowAny so
+# the existing apps keep working while the frontends switch to sending
+# "Authorization: Bearer <access_token>".
+# Batch 2 changes DEFAULT_PERMISSION_CLASSES to IsAuthenticated (and marks the
+# few public endpoints explicitly), after which every API requires a JWT.
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ),
+    'DEFAULT_PERMISSION_CLASSES': (
+        'rest_framework.permissions.AllowAny',
+    ),
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=int(env('JWT_ACCESS_MINUTES', '60'))),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=int(env('JWT_REFRESH_DAYS', '1'))),
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
+    'UPDATE_LAST_LOGIN': True,
+    'ALGORITHM': 'HS256',
+    'SIGNING_KEY': env('JWT_SIGNING_KEY', SECRET_KEY),
+    'AUTH_HEADER_TYPES': ('Bearer',),
+    'USER_ID_FIELD': 'id',
+    'USER_ID_CLAIM': 'user_id',
+}
+
+
+# Password validation (applied to /auth/change-password/)
+AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+]
+
+
+# Internationalization
+LANGUAGE_CODE = 'en-us'
+TIME_ZONE = 'Asia/Kolkata'
+USE_I18N = True
+USE_TZ = True
+
+
+# Static files (served from the app server / web server, not S3)
+STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+
+# Uploaded files -> AWS S3 (see school_attendance/storage.py)
+#
+#   FILE_STORAGE=s3     all FileField/ImageField uploads go to S3 (default)
+#   FILE_STORAGE=local  local disk, only for tests / offline development
+#
+#   S3_FILE_URL_MODE=temp  responses contain pre-signed temporary URLs (default)
+#   S3_FILE_URL_MODE=main  responses contain the plain permanent URL
+FILE_STORAGE = env('FILE_STORAGE', 's3').lower()
+S3_FILE_URL_MODE = env('S3_FILE_URL_MODE', 'temp').lower()
+if S3_FILE_URL_MODE not in ('temp', 'main'):
+    raise ImproperlyConfigured("S3_FILE_URL_MODE must be 'temp' or 'main'.")
+
+AWS_ACCESS_KEY_ID = env('AWS_ACCESS_KEY_ID') or None           # leave empty to use an IAM role
+AWS_SECRET_ACCESS_KEY = env('AWS_SECRET_ACCESS_KEY') or None
+AWS_STORAGE_BUCKET_NAME = env('AWS_STORAGE_BUCKET_NAME', '')
+AWS_S3_REGION_NAME = env('AWS_S3_REGION_NAME', 'ap-south-1')
+AWS_S3_CUSTOM_DOMAIN = env('AWS_S3_CUSTOM_DOMAIN') or None   # e.g. CloudFront domain for main URLs
+AWS_LOCATION = env('AWS_LOCATION', 'media')                  # key prefix inside the bucket
+AWS_QUERYSTRING_AUTH = S3_FILE_URL_MODE == 'temp'            # signed URLs on/off
+AWS_QUERYSTRING_EXPIRE = int(env('S3_TEMP_URL_EXPIRE_SECONDS', '3600'))
+AWS_S3_FILE_OVERWRITE = False                                # never overwrite an existing upload
+AWS_DEFAULT_ACL = None                                       # bucket policy decides access
+AWS_S3_SIGNATURE_VERSION = 's3v4'
+
+if FILE_STORAGE == 's3':
+    if not AWS_STORAGE_BUCKET_NAME:
+        raise ImproperlyConfigured(
+            'AWS_STORAGE_BUCKET_NAME is not set. Fill in the AWS_* values in .env '
+            '(or set FILE_STORAGE=local for offline development).'
+        )
+    DEFAULT_FILE_BACKEND = 'storages.backends.s3.S3Storage'
+elif FILE_STORAGE == 'local':
+    DEFAULT_FILE_BACKEND = 'django.core.files.storage.FileSystemStorage'
+else:
+    raise ImproperlyConfigured("FILE_STORAGE must be 's3' or 'local'.")
+
+STORAGES = {
+    'default': {'BACKEND': DEFAULT_FILE_BACKEND},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
+MEDIA_URL = '/media/'           # only used when FILE_STORAGE=local
+MEDIA_ROOT = BASE_DIR / 'media'
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# Email (set these in the environment; never commit real credentials)
+EMAIL_BACKEND = env('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = env('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(env('EMAIL_PORT', '587'))
+EMAIL_USE_TLS = env_bool('EMAIL_USE_TLS', True)
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', '')

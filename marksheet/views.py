@@ -1,0 +1,1474 @@
+from django.forms import ValidationError
+from django.shortcuts import get_object_or_404, render
+
+# Create your views here.
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from school_profile.filters import apply_filters
+from .models import ExamMaster
+from .serializers import ExammasterSerializer
+
+class CreateExamMasterView(APIView):
+    """API to create a new ExamMaster."""
+
+    def post(self, request):
+        try:
+            print("data",request.data)
+            serializer = ExammasterSerializer(data=request.data)
+            if serializer.is_valid():
+                serializer.save()
+                return Response({
+                    "msg": "ExamMaster created successfully.",
+                    "status": "success",
+                    "data": serializer.data
+                }, status=status.HTTP_201_CREATED)
+            return Response({
+                "msg": "Validation failed.",
+                "status": "error",
+                "errors": serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            return Response({
+                "msg": "An error occurred while creating ExamMaster.",
+                "status": "error",
+                "error_details": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import ExamMaster
+from .serializers import ExammasterSerializer
+
+class UpdateExamMasterView(APIView):
+    """API to update an existing ExamMaster."""
+
+    def post(self, request):
+        try:
+            print("data",request.data)
+            exam_id = request.data.get("id")
+            if not exam_id:
+                return Response({
+                    "msg": "Exam ID is required.",
+                    "status": "error"
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            try:
+                exam = ExamMaster.objects.get(id=exam_id)
+            except ExamMaster.DoesNotExist:
+                return Response({
+                    "msg": "ExamMaster not found.",
+                    "status": "error"
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            serializer = ExammasterSerializer(exam, data=request.data, partial=True)
+            if serializer.is_valid():
+                serializer.save()
+                return Response({
+                    "msg": "ExamMaster updated successfully.",
+                    "status": "success",
+                    "data": serializer.data
+                }, status=status.HTTP_200_OK)
+            else:
+                return Response({
+                    "msg": "Validation failed.",
+                    "status": "error",
+                    "errors": serializer.errors
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+        except Exception as e:
+            return Response({
+                "msg": "An error occurred while updating ExamMaster.",
+                "status": "error",
+                "error_details": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import ExamMaster
+from .serializers import ExammasterSerializer
+
+class ListActiveExamMastersView(APIView):
+    """API to list all active ExamMaster records via POST request."""
+
+    def post(self, request):
+        try:
+            school_id=request.data.get('school_id')
+            if school_id:
+                try:
+                    school_instance = schoolDetails.objects.get(id=school_id)
+                except schoolDetails.DoesNotExist:
+                    return Response({
+                        'status': 'error',
+                        'msg': 'Invalid school ID provided.',
+                    }, status=status.HTTP_400_BAD_REQUEST)
+            else:
+                return Response({
+                    'status': 'error',
+                    'msg': 'School ID is required.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+            active_exams = ExamMaster.objects.filter(is_active=True,school_id=school_id)
+            serializer = ExammasterSerializer(active_exams, many=True)
+            return Response({
+                "msg": "Active ExamMasters retrieved successfully.",
+                "status": "success",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+        except Exception as e:
+            return Response({
+                "msg": "An error occurred while retrieving active ExamMasters.",
+                "status": "error",
+                "error_details": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import ExamMaster
+from .serializers import ExammasterSerializer
+
+class RetrieveExamMasterView(APIView):
+    """API to retrieve a single ExamMaster by ID via POST request."""
+
+    def post(self, request):
+        exam_id = request.data.get("id")
+        if not exam_id:
+            return Response({
+                "msg": "Exam ID is required.",
+                "status": "error"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            exam = ExamMaster.objects.get(id=exam_id)
+            serializer = ExammasterSerializer(exam)
+            return Response({
+                "msg": "ExamMaster retrieved successfully.",
+                "status": "success",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+        except ExamMaster.DoesNotExist:
+            return Response({
+                "msg": "ExamMaster not found.",
+                "status": "error"
+            }, status=status.HTTP_404_NOT_FOUND)
+        except Exception as e:
+            return Response({
+                "msg": "An error occurred while retrieving ExamMaster.",
+                "status": "error",
+                "error_details": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+
+class RetrieveAllExamByYearView(APIView):
+    """API to retrieve all ExamMaster records for a specific AcademicYear via POST request."""
+
+    def post(self, request):
+        academic_year_id = request.data.get("year")
+        school_id=request.data.get('school')
+        if school_id:
+                try:
+                    school_instance = schoolDetails.objects.get(id=school_id)
+                except schoolDetails.DoesNotExist:
+                    return Response({
+                        'status': 'error',
+                        'msg': 'Invalid school ID provided.',
+                    }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+                return Response({
+                    'status': 'error',
+                    'msg': 'School ID is required.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+        if not academic_year_id:
+            return Response({
+                "msg": "Academic year ID is required.",
+                "status": "error"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        exams = ExamMaster.objects.filter(is_active=True, year_id=academic_year_id,school_id=school_id).order_by('-start_date')
+        
+        if not exams.exists():
+            return Response({
+                "msg": "No exams found for the selected academic year.",
+                "status": "error"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = ExammasterSerializer(exams, many=True)
+        return Response({
+            "msg": "ExamMasters retrieved successfully.",
+            "status": "success",
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)
+
+
+
+# ////////////////////////////////////////////////////////////////////////////////
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import ExamSubject, ExamMaster, SubjectMaster
+from .serializers import ExamSubjectSerializer,MarksEntrySerializer
+from school_classroom.models import Classroom
+
+# class ExamSubjectCreateView(APIView):
+#     """Create a new ExamSubject instance."""
+
+#     def post(self, request):
+#         exam_id = request.data.get('exam')
+#         subject_id = request.data.get('subject')
+#         standard = request.data.get('standard')
+#         division = request.data.get('division')
+
+#         # Validate foreign keys
+#         if not ExamMaster.objects.filter(id=exam_id).exists():
+#             return Response({
+#                 "msg": "Invalid exam ID.",
+#                 "status": "error"
+#             }, status=status.HTTP_400_BAD_REQUEST)
+
+#         if not SubjectMaster.objects.filter(id=subject_id).exists():
+#             return Response({
+#                 "msg": "Invalid subject ID.",
+#                 "status": "error"
+#             }, status=status.HTTP_400_BAD_REQUEST)
+        
+#         # Validate standard and division
+#         if not standard or not division:
+#             return Response({
+#                 "msg": "Standard and division are required.",
+#                 "status": "error"
+#             }, status=status.HTTP_400_BAD_REQUEST)
+
+#          # Get the corresponding classroom
+#         classroom = Classroom.objects.filter(standard=standard, division=division).first()
+#         if not classroom:
+#             return Response({
+#                 "msg": "Classroom not found for the given standard and division.",
+#                 "status": "error"
+#             }, status=status.HTTP_404_NOT_FOUND)
+
+#         # Prepare data with classroom ID
+#         data = request.data.copy()
+#         data['classroom'] = classroom.id
+
+#         serializer = ExamSubjectSerializer2(data=data)
+#         if serializer.is_valid():
+#             serializer.save()
+#             return Response({
+#                 "msg": "ExamSubject created successfully.",
+#                 "status": "success",
+#                 "data": serializer.data
+#             }, status=status.HTTP_201_CREATED)
+#         return Response({
+#             "msg": "Creation failed.",
+#             "status": "error",
+#             "errors": serializer.errors
+#         }, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ExamSubjectCreateView(APIView):
+    """Create a new ExamSubject instance."""
+
+    def post(self, request):
+        exam_id = request.data.get('exam')
+        # subject_id = request.data.get('subject')
+        standard = request.data.get('standard')
+        subject_ids = request.data.get('subjects', [])  # Expecting a list of subject IDs
+        division = request.data.get('division')
+
+        # Validate foreign keys
+        if not ExamMaster.objects.filter(id=exam_id).exists():
+            return Response({
+                "msg": "Invalid exam ID.",
+                "status": "error"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        # if not SubjectMaster.objects.filter(id=subject_id).exists():
+        #     return Response({
+        #         "msg": "Invalid subject ID.",
+        #         "status": "error"
+        #     }, status=status.HTTP_400_BAD_REQUEST)
+
+        # Validate subject IDs
+        if not isinstance(subject_ids, list) or not subject_ids:
+            return Response({
+                "msg": "Subjects must be a non-empty list of subject IDs.",
+                "status": "error"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        for sid in subject_ids:
+            if not SubjectMaster.objects.filter(id=sid).exists():
+                return Response({
+                    "msg": f"Invalid subject ID: {sid}",
+                    "status": "error"
+                }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Validate standard and division
+        if not standard or not division:
+            return Response({
+                "msg": "Standard and division are required.",
+                "status": "error"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+         # Get the corresponding classroom
+        classroom = Classroom.objects.filter(standard=standard, division=division).first()
+        if not classroom:
+            return Response({
+                "msg": "Classroom not found for the given standard and division.",
+                "status": "error"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        # Prepare data with classroom ID
+        data = request.data.copy()
+        data['classroom'] = classroom.id
+
+        serializer = ExamSubjectSerializer2(data=data)
+        if serializer.is_valid():
+            exam_subject =serializer.save()
+
+            exam_subject.subjects.set(subject_ids)
+            return Response({
+                "msg": "ExamSubject created successfully.",
+                "status": "success",
+                "data": serializer.data
+            }, status=status.HTTP_201_CREATED)
+        return Response({
+            "msg": "Creation failed.",
+            "status": "error",
+            "errors": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+# class ExamSubjectUpdateView(APIView):
+#     """Update an existing ExamSubject instance."""
+
+#     def post(self, request):
+#         exam_subject_id = request.data.get('id')
+        
+#         if not exam_subject_id:
+#             return Response({
+#                 "msg": "ID is required for update.",
+#                 "status": "error"
+#             }, status=status.HTTP_400_BAD_REQUEST)
+
+#         try:
+#             exam_subject = ExamSubject.objects.get(id=exam_subject_id)
+#         except ExamSubject.DoesNotExist:
+#             return Response({
+#                 "msg": "ExamSubject not found.",
+#                 "status": "error"
+#             }, status=status.HTTP_404_NOT_FOUND)
+
+#         exam_id = request.data.get('exam')
+#         subject_id = request.data.get('subject')
+#         standard = request.data.get('standard')
+#         division = request.data.get('division')
+
+#         # Validate foreign keys if they are being updated
+#         if exam_id and not ExamMaster.objects.filter(id=exam_id).exists():
+#             return Response({
+#                 "msg": "Invalid exam ID.",
+#                 "status": "error"
+#             }, status=status.HTTP_400_BAD_REQUEST)
+
+#         if subject_id and not SubjectMaster.objects.filter(id=subject_id).exists():
+#             return Response({
+#                 "msg": "Invalid subject ID.",
+#                 "status": "error"
+#             }, status=status.HTTP_400_BAD_REQUEST)
+        
+
+#         data = request.data.copy()
+#         if standard and division:
+#             classroom = Classroom.objects.filter(standard=standard, division=division).first()
+#             if not classroom:
+#                 return Response({
+#                     "msg": "Classroom not found for the given standard and division.",
+#                     "status": "error"
+#                 }, status=status.HTTP_404_NOT_FOUND)
+#             data['classroom'] = classroom.id
+
+#         serializer = ExamSubjectSerializer2(exam_subject, data=data, partial=True)
+#         if serializer.is_valid():
+#             serializer.save()
+#             return Response({
+#                 "msg": "ExamSubject updated successfully.",
+#                 "status": "success",
+#                 "data": serializer.data
+#             }, status=status.HTTP_200_OK)
+#         return Response({
+#             "msg": "Update failed.",
+#             "status": "error",
+#             "errors": serializer.errors
+#         }, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ExamSubjectUpdateView(APIView):
+    """Update an existing ExamSubject instance."""
+
+    def post(self, request):
+        exam_subject_id = request.data.get('id')
+        
+        if not exam_subject_id:
+            return Response({
+                "msg": "ID is required for update.",
+                "status": "error"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            exam_subject = ExamSubject.objects.get(id=exam_subject_id)
+        except ExamSubject.DoesNotExist:
+            return Response({
+                "msg": "ExamSubject not found.",
+                "status": "error"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        exam_id = request.data.get('exam')
+        # subject_id = request.data.get('subject')
+        subject_ids = request.data.get('subjects')  # Expecting list
+        standard = request.data.get('standard')
+        division = request.data.get('division')
+
+        # Validate foreign keys if they are being updated
+        if exam_id and not ExamMaster.objects.filter(id=exam_id).exists():
+            return Response({
+                "msg": "Invalid exam ID.",
+                "status": "error"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if subject_ids:
+            if not isinstance(subject_ids, list) or not subject_ids:
+                return Response({
+                    "msg": "Subjects must be a non-empty list of subject IDs.",
+                    "status": "error"
+                }, status=status.HTTP_400_BAD_REQUEST)
+        
+        for sid in subject_ids:
+                if not SubjectMaster.objects.filter(id=sid).exists():
+                    return Response({
+                        "msg": f"Invalid subject ID: {sid}",
+                        "status": "error"
+                    }, status=status.HTTP_400_BAD_REQUEST)
+
+
+        data = request.data.copy()
+        if standard and division:
+            classroom = Classroom.objects.filter(standard=standard, division=division).first()
+            if not classroom:
+                return Response({
+                    "msg": "Classroom not found for the given standard and division.",
+                    "status": "error"
+                }, status=status.HTTP_404_NOT_FOUND)
+            data['classroom'] = classroom.id
+
+        serializer = ExamSubjectSerializer2(exam_subject, data=data, partial=True)
+        if serializer.is_valid():
+            updated_exam_subject = serializer.save()
+
+            if subject_ids is not None:
+                updated_exam_subject.subjects.set(subject_ids)
+
+            return Response({
+                "msg": "ExamSubject updated successfully.",
+                "status": "success",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+        return Response({
+            "msg": "Update failed.",
+            "status": "error",
+            "errors": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+from .serializers import ExamSubjectSerializer2
+class ExamSubjectRetrieveByIdView(APIView):
+    """Retrieve a single ExamSubject by ID."""
+
+    def post(self, request):
+        exam_subject_id = request.data.get('id')
+        if not exam_subject_id:
+            return Response({
+                "msg": "ID is required.",
+                "status": "error"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            exam_subject = ExamSubject.objects.get(id=exam_subject_id)
+            serializer = ExamSubjectSerializer(exam_subject)
+            return Response({
+                "msg": "ExamSubject retrieved successfully.",
+                "status": "success",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+        except ExamSubject.DoesNotExist:
+            return Response({
+                "msg": "ExamSubject not found.",
+                "status": "error"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+class ExamSubjectRetrieveActiveView(APIView):
+    """Retrieve all active ExamSubject instances."""
+
+    def post(self, request):
+        school_id=request.data.get('school_id')
+        if school_id:
+            try:
+                school_instance = schoolDetails.objects.get(id=school_id)
+            except schoolDetails.DoesNotExist:
+                return Response({
+                    'status': 'error',
+                    'msg': 'Invalid school ID provided.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response({
+                'status': 'error',
+                'msg': 'School ID is required.',
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        active_exam_subjects = ExamSubject.objects.filter(is_active=True,school_id=school_id)
+        serializer = ExamSubjectSerializer(active_exam_subjects, many=True)
+        return Response({
+            "msg": "Active ExamSubjects retrieved successfully.",
+            "status": "success",
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import ExamSubject
+
+class ExamSubjectSoftDeleteView(APIView):
+    """Soft delete an ExamSubject instance by setting is_active to False."""
+
+    def post(self, request):
+        exam_subject_id = request.data.get('id')
+        if not exam_subject_id:
+            return Response({
+                "msg": "ID is required to perform soft delete.",
+                "status": "error"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            exam_subject = ExamSubject.objects.get(id=exam_subject_id)
+            if not exam_subject.is_active:
+                return Response({
+                    "msg": "ExamSubject is already inactive.",
+                    "status": "warning"
+                }, status=status.HTTP_200_OK)
+            exam_subject.is_active = False
+            exam_subject.save()
+            return Response({
+                "msg": "ExamSubject soft deleted successfully.",
+                "status": "success"
+            }, status=status.HTTP_200_OK)
+        except ExamSubject.DoesNotExist:
+            return Response({
+                "msg": "ExamSubject not found.",
+                "status": "error"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+
+
+
+# ///////////////////////////////////////////////////////////////////////////
+from .serializers import AcademicYearSerializer
+from .models import AcademicYear
+class AcademicYearCreateView(APIView):
+    def post(self, request):
+        serializer = AcademicYearSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({
+                "msg": "Academic year created successfully.",
+                "status": "success",
+                "data": serializer.data
+            }, status=status.HTTP_201_CREATED)
+        return Response({
+            "msg": "Validation failed.",
+            "status": "error",
+            "errors": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+# ////////////////////////////////////////////////////////////
+
+class AcademicYearUpdateView(APIView):
+    def post(self, request):
+        year_id = request.data.get("id")
+        try:
+            instance = AcademicYear.objects.get(id=year_id)
+        except AcademicYear.DoesNotExist:
+            return Response({
+                "msg": "Academic year not found.",
+                "status": "error"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = AcademicYearSerializer(instance, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({
+                "msg": "Academic year updated successfully.",
+                "status": "success",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+        return Response({
+
+            "msg": "Validation failed.",
+            "status": "error",
+            "errors": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+class AcademicYearRetrieveView(APIView):
+    def post(self, request):
+        year_id = request.data.get("id")
+        try:
+            instance = AcademicYear.objects.get(id=year_id)
+            serializer = AcademicYearSerializer(instance)
+            return Response({
+                "msg": "Academic year retrieved successfully.",
+                "status": "success",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+        except AcademicYear.DoesNotExist:
+            return Response({
+                "msg": "Academic year not found.",
+                "status": "error"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+
+
+class AcademicYearRetrieveAllView(APIView):
+    def post(self, request):
+        queryset = AcademicYear.objects.filter(is_active=True).order_by("-created_at")
+        serializer = AcademicYearSerializer(queryset, many=True)
+        return Response({
+            "msg": "All academic years retrieved successfully.",
+            "status": "success",
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)
+
+class AcademicYearDeleteView(APIView):
+    def post(self, request):
+        year_id = request.data.get("id")
+        try:
+            instance = AcademicYear.objects.get(id=year_id)
+            instance.is_active = False
+            instance.save()
+            return Response({
+                "msg": "Academic year soft deleted (is_active=False).",
+                "status": "success"
+            }, status=status.HTTP_200_OK)
+        except AcademicYear.DoesNotExist:
+            return Response({
+                "msg": "Academic year not found.",
+                "status": "error"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+
+
+
+# /////////////////////////////////////////////////////////
+# from rest_framework.views import APIView
+# from rest_framework.response import Response
+# from rest_framework import status
+from .models import ExamSubject, MarksEntry
+
+from student_profile.models import StudentProfile
+
+
+class MarksheetView(APIView):
+    def post(self, request):
+        try:
+            students = StudentProfile.objects.filter(is_active=True)
+            exam_subjects = ExamSubject.objects.filter(is_active=True)
+
+            table_data = []
+
+            for student in students:
+                row = {
+                    "student": student.name,
+                }
+                for exam_sub in exam_subjects:
+                    marks = MarksEntry.objects.filter(student=student, exam_subject=exam_sub).first()
+                    row[exam_sub.name] = marks.marks_obtained if marks else "-"
+                table_data.append(row)
+
+            return Response({
+                "msg": "Marksheet generated successfully.",
+                "status": "success",
+                "columns": ["student"] + [es.name for es in exam_subjects],
+                "data": table_data
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                "msg": "Error generating marksheet.",
+                "status": "error",
+                "error_details": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+
+# ////////////////////////////////////////////////////////////////////////////////
+
+from student_profile.serializers import StudentProfileSerializer
+
+class MarksheetTableView(APIView):
+    def post(self, request):
+        try:
+
+            print("data",request.data)
+            standard = request.data.get("standard")
+            division = request.data.get("division")
+            # year=request.data.get("year")
+            Subject=request.data.get("Subject")
+            Term_Exam=request.data.get("Term_Exam")
+
+            
+            print("Subject",Subject)
+            marks_entries_data = []
+            if not standard or not division:
+                return Response({
+                    "msg": "Standard and division are required.",
+                    "status": "error"
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            classroom = Classroom.objects.filter(standard=standard, division=division).first()
+            if not classroom:
+                return Response({
+                    "msg": "Classroom not found for the given standard and division.",
+                    "status": "error"
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            students = StudentProfile.objects.filter(is_active=True,classroom_id=classroom.id)
+            student_serializer = StudentProfileSerializer(students, many=True)
+        
+                        
+            for student in students:
+                print(student.last_name)  # or any other field like student.id, student.roll_no, etc.
+                marks_entries = MarksEntry.objects.filter(student=student,subject_id=Subject,is_active=True)
+                MarksEntry_serializer = MarksEntrySerializer(marks_entries, many=True)
+        
+                # MarksEntrySerializer
+
+
+                
+                marks_entries_data.append({
+                    "student_id": student.id,
+                    "student_name": f"{student.first_name} {student.last_name}",
+                    "marks": MarksEntry_serializer.data  # ✅ correct: use `.data`
+                })
+
+
+            # year
+            students = StudentProfile.objects.filter(is_active=True,classroom_id=classroom.id)
+            student_serializer = StudentProfileSerializer(students, many=True)
+            exam_subjects = ExamSubject.objects.filter(is_active=True)
+            
+            if not  Subject:
+                return Response({
+                    "msg": "Subject is required.",
+                    "status": "error"
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            # year
+            Exam = ExamMaster.objects.filter(is_active=True,id=Term_Exam).first()
+
+
+            
+            if not Exam:
+                return Response({
+                    "msg": "Exam not found .",
+                    "status": "error"
+                }, status=status.HTTP_404_NOT_FOUND)
+            
+
+            # Exam_sub = ExamSubject.objects.filter(is_active=True,exam_id=Exam.id,subject_id=Subject).all()
+            Exam_sub = ExamSubject.objects.filter(
+                is_active=True,
+                exam_id=Exam.id,
+                classroom_id=classroom.id,
+                subjects__id=Subject
+            ).all()
+
+            ExamSub_serializer = ExamSubjectSerializer2(Exam_sub, many=True)
+
+            # table_data.append('ExamSub_data',student_serializer)
+
+
+            table_data = {
+                "student_data": student_serializer.data,
+                "exam_subject_data": ExamSub_serializer.data,
+                "marks_entries_data":marks_entries_data
+            }
+            return Response({
+                "msg": "Marksheet generated successfully.",
+                "status": "success",
+                # "columns": ["student"] + [es.name for es in exam_subjects],
+                "data": table_data
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                "msg": "Error generating marksheet.",
+                "status": "error",
+                "error_details": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+
+
+# /////////////////////////////////////////////////////////////////////////////////
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+class MarksBulkEntryView(APIView):
+    def post(self, request):
+        try:
+            exam_id = request.data.get("exam_id")
+            data = request.data.get("marks_data")  # this should be a list of student + subject marks
+            
+            print("data",data)
+            for entry in data:
+                student_id = entry["student_id"]
+                for subject_marks in entry["subjects"]:
+                    exam_subject_id = subject_marks["exam_subject_id"]
+                    subject_id = subject_marks["subject_id"]
+                    marks_obtained = subject_marks["marks_obtained"]
+
+                    # Save or update
+                    MarksEntry.objects.update_or_create(
+                        student_id=student_id,
+                        exam_subject_id=exam_subject_id,
+                        subject_id=subject_id, 
+                        defaults={
+                            "marks_obtained": marks_obtained,
+                           
+                        }
+                    )
+
+            return Response({
+                "msg": "Marks saved successfully.",
+                "status": "success"
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                "msg": "Something went wrong.",
+                "status": "error",
+                "error_details": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+# /////////////////////////////////////////////////////////////////////
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from django.template.loader import render_to_string
+from django.http import HttpResponse
+from weasyprint import HTML, CSS
+from datetime import datetime
+from django.conf import settings
+import os
+
+from .models import MarksEntry,ExamMaster
+from student_profile.models import StudentProfile
+from school_profile.models import schoolDetails
+from school_homework.models import SubjectMaster
+from school_profile.serializers import schoolDetailsSerializer
+
+class StudentMarksheetPdfView(APIView):
+    def post(self, request, *args, **kwargs):
+        # school = schoolDetails.objects.filter(id=1,flag=True, is_active=True)
+       
+        student_id = request.data.get('student_id')
+        exam_id =request.data.get('exam')
+
+        subjects = SubjectMaster.objects.filter(
+            is_active=True
+        )
+        exam = ExamMaster.objects.get(id=exam_id)
+
+        exam_sub = ExamSubject.objects.filter(
+            exam_id=exam_id,
+            is_active=True
+             # or exam=exam_instance
+        ).prefetch_related('subjects')
+
+        if not student_id:
+            return Response({
+                'msg': 'Student ID is required.',
+                'status': 'error'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            student = StudentProfile.objects.get(id=student_id)
+            school = schoolDetails.objects.filter(id=student.school_id,flag=True, is_active=True)
+            school_serializer = schoolDetailsSerializer(school, context={'request': request})
+        except StudentProfile.DoesNotExist:
+            return Response({
+                'msg': 'Student not found.',
+                'status': 'error'
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        marks = MarksEntry.objects.filter(
+            student=student,
+            is_active=True,
+            exam_subject__exam=exam_id  # or exam=exam_instance
+        )
+
+        if not marks.exists():
+            return Response({
+                'msg': 'No marks found for this student.',
+                'status': 'error'
+            }, status=status.HTTP_404_NOT_FOUND)
+
+
+        # marks_matrix = {}
+
+        # for subject in subjects:
+        #     marks_matrix[subject.id] = {}
+        #     for ex_sub in exam_sub:
+        #         if subject in ex_sub.subjects.all():  # Check if subject is part of this ExamSubject
+        #             mark_entry = marks.filter(subject=subject, exam_subject=ex_sub).first()
+        #             marks_matrix[subject.id][ex_sub.id] = mark_entry.marks_obtained if mark_entry else ''
+        #         else:
+        #             marks_matrix[subject.id][ex_sub.id] = '-'  # Or leave blank ''
+
+        # marks_by_subject = {}
+        # for mark in marks:
+        #     if mark.subject not in marks_by_subject:
+        #         marks_by_subject[mark.subject] = {}
+        #     marks_by_subject[mark.subject][mark.exam_subject] = mark.marks_obtained
+
+        marks_by_subject = {}
+        max_Gtotal=0
+        for mark in marks:
+            subject_id = mark.subject.id
+            exam_sub_id = mark.exam_subject.id
+            if subject_id not in marks_by_subject:
+                marks_by_subject[subject_id] = {}
+            marks_by_subject[subject_id][exam_sub_id] = mark.marks_obtained
+            max_Gtotal+=mark.exam_subject.total_marks
+    #         marks_by_subject[subject_id][exam_sub_id] = {
+    #     'obtained': mark.marks_obtained,
+    #     'total': mark.exam_subject.total_marks
+    # }
+
+
+        # Calculate subject-wise totals and grand total
+        subject_totals = {}
+        grand_total = 0
+
+        for subject, marks_dict in marks_by_subject.items():
+            total = sum(marks_dict.values())
+            subject_totals[subject] = total
+            grand_total += total
+
+
+        # company_logo_url = school_serializer.data.school_logo.url if school and school_serializer else None
+        # company_logo_url = school_serializer.data['school_logo'] if school and school_serializer and 'school_logo' in school_serializer.data else None
+        company_logo_url = None
+        if school and hasattr(school, 'school_logo') and school.school_logo and hasattr(school.school_logo, 'url'):
+            try:
+                company_logo_url = school.school_logo.url
+                company_logo_url = school_serializer.data['school_logo'] if school and school_serializer and 'school_logo' in school_serializer.data else None
+            except ValueError:
+                company_logo_url = None
+
+        max_grand_total = sum(exam_sub.values_list('total_marks', flat=True))  # or manually set max
+       
+        percentage = round((grand_total / max_Gtotal) * 100, ) if max_grand_total else 0
+
+        print("student.roll_number",student)
+        print("(grand_total / max_Gtotal",grand_total , max_Gtotal)
+        print("school logo",company_logo_url)
+        print("subject_totals",subject_totals)
+        print("marks_by_subject",marks_by_subject)
+        
+        context = {
+            'subject_totals': subject_totals,
+            "percentage":percentage,
+            'school_logo':company_logo_url if company_logo_url else None,
+            "max_Gtotal":max_Gtotal,
+            'grand_total': grand_total,
+            'school':school,
+            'student': student,
+            'marks': marks,
+            'subjects':subjects,
+            'exam':exam,
+            'exam_sub':exam_sub,
+            # 'marks_matrix': 'marks_matrix',
+            'marks_by_subject': marks_by_subject, 
+            'generated_date': datetime.now().strftime('%d-%m-%Y'),
+            'generated_time': datetime.now().strftime('%I:%M %p'),
+        }
+
+        # Render HTML
+        html_string = render_to_string('marksheet.html', context)
+
+        # Load custom font (optional)
+        font_path = os.path.join(settings.BASE_DIR, 'static', 'fonts', 'mangal.ttf')
+
+        css = CSS(string=f"""
+            @font-face {{
+                font-family: 'Mangal';
+                src: url('file://{font_path}');
+            }}
+            body {{
+                font-family: 'Mangal', sans-serif;
+                font-size: 12px;
+                padding: 20px;
+            }}
+            h2 {{
+                text-align: center;
+            }}
+            table {{
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 20px;
+            }}
+            th, td {{
+                border: 1px solid #000;
+                padding: 8px;
+                text-align: center;
+            }}
+            th {{
+                background-color: #f2f2f2;
+            }}
+        """)
+
+        # Generate PDF
+        pdf = HTML(string=html_string).write_pdf(stylesheets=[css])
+
+        # Return PDF response
+        response = HttpResponse(pdf, content_type='application/pdf')
+        response['Content-Disposition'] = f'inline; filename=marksheet_{student_id}.pdf'
+        return response
+
+
+
+# //////////////////
+
+
+
+from django.http import JsonResponse, HttpResponse
+from django.views.decorators.csrf import csrf_exempt
+import json
+from weasyprint import HTML, CSS
+from datetime import datetime
+from django.shortcuts import get_object_or_404
+# from yourapp.models import StudentProfile, schoolDetails, MarksEntry, SubjectMaster, ExamMaster  # adjust imports as needed
+
+
+@csrf_exempt
+def test_generate_marksheet_pdf(request):
+    if request.method == 'POST':
+        try:
+            data = json.loads(request.body)
+
+            html_content = data.get('html')
+            student_id = data.get('student_id')
+            exam_id = data.get('exam')
+
+            if not html_content or not student_id or not exam_id:
+                return JsonResponse({'error': 'Missing HTML, student_id or exam_id'}, status=400)
+
+            # Fetch school, student, and marks
+            school = get_object_or_404(schoolDetails, flag=True, is_active=True)
+            student = get_object_or_404(StudentProfile, id=student_id)
+            exam = get_object_or_404(ExamMaster, id=exam_id)
+
+            marks = MarksEntry.objects.filter(
+                student=student,
+                is_active=True,
+                exam_subject__exam=exam
+            ).select_related('exam_subject__subject')
+
+            subjects = SubjectMaster.objects.filter(is_active=True)
+
+            # Replace placeholders with actual values (basic ones; expand as needed)
+            html_content = html_content.replace('{{ student.name }}', student.first_name)
+            html_content = html_content.replace('{{ student.standard }}', str(student.standard))
+            html_content = html_content.replace('{{student.division }}', str(student.division))
+            html_content = html_content.replace('{{ student.roll_number }}', str(student.roll_number))
+            html_content = html_content.replace('{{ exam.name }}', exam.name)
+            html_content = html_content.replace('{{ generated_date }}', datetime.now().strftime('%d-%m-%Y'))
+
+            # Optionally loop through marks and inject dynamic content
+            for mark in marks:
+                sub_name = mark.exam_subject.subject.subject_name
+                html_content = html_content.replace(f'{{{{ marks.{sub_name}.obtained }}}}', str(mark.mark_obtained))
+                html_content = html_content.replace(f'{{{{ marks.{sub_name}.total }}}}', str(mark.total_mark))
+
+            # Basic styling
+            css = CSS(string="""
+                body { font-family: sans-serif; font-size: 12px; }
+                table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                th, td { border: 1px solid black; padding: 5px; text-align: center; }
+                th { background: #eef; }
+            """)
+
+            pdf = HTML(string=html_content).write_pdf(stylesheets=[css])
+
+            response = HttpResponse(pdf, content_type='application/pdf')
+            response['Content-Disposition'] = f'inline; filename=marksheet_{student_id}.pdf'
+            return response
+
+        except json.JSONDecodeError:
+            return JsonResponse({'error': 'Invalid JSON'}, status=400)
+        except Exception as e:
+            return JsonResponse({'error': str(e)}, status=500)
+
+    return JsonResponse({'error': 'Invalid request method'}, status=405)
+
+
+
+
+# /////////////////////////////////  
+
+from rest_framework import status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from .models import Timetable, ExamMaster, SubjectMaster, ExamSubject
+from .serializers import TimetableSerializer
+
+class TimetableCreateAPIView(APIView):
+    """
+    Create a new Timetable instance.
+    """
+    def post(self, request, *args, **kwargs):
+        # Extract the foreign key fields from the request data
+        exam_id = request.data.get('exam')
+        school_id = request.data.get('school')
+        subject_id = request.data.get('subject')
+        exam_subject_id = request.data.get('exam_subject')
+
+        if school_id:
+            try:
+                school_instance = schoolDetails.objects.get(id=school_id)
+            except ExamMaster.DoesNotExist:
+                return Response({
+                    'status': 'error',
+                    'msg': 'Invalid school ID provided.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response({
+                'status': 'error',
+                'msg': 'School ID is required.',
+            }, status=status.HTTP_400_BAD_REQUEST)
+        # Check if the foreign key fields are valid
+        if exam_id:
+            try:
+                exam_instance = ExamMaster.objects.get(id=exam_id)
+            except ExamMaster.DoesNotExist:
+                return Response({
+                    'status': 'error',
+                    'msg': 'Invalid Exam ID provided.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response({
+                'status': 'error',
+                'msg': 'Exam ID is required.',
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if subject_id:
+            try:
+                subject_instance = SubjectMaster.objects.get(id=subject_id)
+            except SubjectMaster.DoesNotExist:
+                return Response({
+                    'status': 'error',
+                    'msg': 'Invalid Subject ID provided.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            subject_instance = None  # Subject is optional in your model, so allow it to be None
+
+        if exam_subject_id:
+            try:
+                exam_subject_instance = ExamSubject.objects.get(id=exam_subject_id)
+            except ExamSubject.DoesNotExist:
+                return Response({
+                    'status': 'error',
+                    'msg': 'Invalid Exam Subject ID provided.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            exam_subject_instance = None  # Exam Subject is optional in your model, so allow it to be None
+
+        # Now prepare the data and pass it to the serializer
+        data = request.data.copy()
+        data['exam'] = exam_instance.id
+        if subject_instance:
+            data['subject'] = subject_instance.id
+        if exam_subject_instance:
+            data['exam_subject'] = exam_subject_instance.id
+
+        serializer = TimetableSerializer(data=data)
+        if serializer.is_valid():
+            serializer.save()  # Save the instance after validation
+            return Response({
+                'status': 'success',
+                'msg': 'Timetable created successfully.',
+                'data': serializer.data
+            }, status=status.HTTP_201_CREATED)
+
+        # If serializer is not valid, return the errors
+        return Response({
+            'status': 'error',
+            'msg': 'Validation failed.',
+            'error': serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+class TimetableUpdateAPIView(APIView):
+    """
+    Update an existing Timetable instance.
+    """
+    def post(self, request, *args, **kwargs):
+        try:
+            id = request.data.get('id')
+            timetable = Timetable.objects.get(id=id)  # Get the timetable instance by primary key
+        except Timetable.DoesNotExist:
+            return Response({
+                'status': 'error',
+                'msg': 'Timetable not found.',
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        # Extract the foreign key fields from the request data
+        school_id=request.data.get('school')
+        exam_id = request.data.get('exam')
+        subject_id = request.data.get('subject')
+        exam_subject_id = request.data.get('exam_subject')
+
+        if school_id:
+            try:
+                school_instance = schoolDetails.objects.get(id=school_id)
+            except ExamMaster.DoesNotExist:
+                return Response({
+                    'status': 'error',
+                    'msg': 'Invalid school ID provided.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response({
+                'status': 'error',
+                'msg': 'School ID is required.',
+            }, status=status.HTTP_400_BAD_REQUEST)
+        # Check if the foreign key fields are valid
+        # Check if the foreign key fields are valid
+        if exam_id:
+            try:
+                exam_instance = ExamMaster.objects.get(id=exam_id)
+            except ExamMaster.DoesNotExist:
+                return Response({
+                    'status': 'error',
+                    'msg': 'Invalid Exam ID provided.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response({
+                'status': 'error',
+                'msg': 'Exam ID is required.',
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if subject_id:
+            try:
+                subject_instance = SubjectMaster.objects.get(id=subject_id)
+            except SubjectMaster.DoesNotExist:
+                return Response({
+                    'status': 'error',
+                    'msg': 'Invalid Subject ID provided.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            subject_instance = timetable.subject  # Use existing subject if not provided
+
+        if exam_subject_id:
+            try:
+                exam_subject_instance = ExamSubject.objects.get(id=exam_subject_id)
+            except ExamSubject.DoesNotExist:
+                return Response({
+                    'status': 'error',
+                    'msg': 'Invalid Exam Subject ID provided.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            exam_subject_instance = timetable.exam_subject  # Use existing exam subject if not provided
+
+        # Now prepare the data and pass it to the serializer
+        data = request.data.copy()
+        data['exam'] = exam_instance.id
+        data['subject'] = subject_instance.id
+        data['exam_subject'] = exam_subject_instance.id
+
+        # Now use the serializer to validate and save the instance
+        serializer = TimetableSerializer(timetable, data=data, partial=True)  # partial=True for updating only some fields
+        if serializer.is_valid():
+            serializer.save()  # Save the updated instance
+            return Response({
+                'status': 'success',
+                'msg': 'Timetable updated successfully.',
+                'data': serializer.data
+            }, status=status.HTTP_200_OK)
+
+        # If the serializer is not valid, return the validation errors
+        return Response({
+            'status': 'error',
+            'msg': 'Validation failed.',
+            'error': serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+class TimetableRetrieveAPIView(APIView):
+    """
+    Retrieve a single Timetable instance by ID.
+    """
+    def post(self, request, pk, *args, **kwargs):
+        try:
+            timetable = Timetable.objects.get(pk=pk)
+        except Timetable.DoesNotExist:
+            return Response({
+                'status': 'error',
+                'msg': 'Timetable not found.',
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = TimetableSerializer(timetable)
+        return Response({
+            'status': 'success',
+            'msg': 'Timetable retrieved successfully.',
+            'data': serializer.data
+        }, status=status.HTTP_200_OK)
+
+
+class TimetableListAPIView(APIView):
+    """
+    Retrieve all Timetable instances.
+    """
+    def post(self, request, *args, **kwargs):
+        school_id=request.data.get('school')
+        if school_id:
+            try:
+                school_instance = schoolDetails.objects.get(id=school_id)
+            except schoolDetails.DoesNotExist:
+                return Response({
+                    'status': 'error',
+                    'msg': 'Invalid school ID provided.',
+                }, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response({
+                'status': 'error',
+                'msg': 'School ID is required.',
+            }, status=status.HTTP_400_BAD_REQUEST)
+        timetables = Timetable.objects.filter(school_id=school_id,is_active=True)  # Retrieves all Timetable records
+        serializer = TimetableSerializer(timetables, many=True)
+        return Response({
+            'status': 'success',
+            'msg': 'Timetables retrieved successfully.',
+            'data': serializer.data
+        }, status=status.HTTP_200_OK)
+    
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import ExamSubject
+from .serializers import ExamSubjectSerializer  # Make sure this is defined
+
+# class ExamSubjectretriveBySubView(APIView):
+#     def post(self, request, *args, **kwargs):
+#         school_id = request.data.get('school_id')
+#         exam_id = request.data.get('exam_id')
+#         subject_id = request.data.get('subject_id')  # single subject
+
+#         if not all([school_id, exam_id, subject_id]):
+#             return Response({'error': 'school_id, exam_id, and subject_id are required.'},
+#                             status=status.HTTP_400_BAD_REQUEST)
+
+#         try:
+#             exam_subjects = ExamSubject.objects.filter(
+#                 school_id=school_id,
+#                 exam_id=exam_id,
+#                 subjects=subject_id  # ManyToManyField lookup
+#             ).distinct()
+
+#             serializer = ExamSubjectSerializer2(exam_subjects, many=True)
+#             return Response(serializer.data, status=status.HTTP_200_OK)
+
+#         except Exception as e:
+#             return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import ExamSubject
+from .serializers import ExamSubjectSerializer2
+
+class ExamSubjectretriveBySubView(APIView):
+    def post(self, request, *args, **kwargs):
+        school_id = request.data.get('school_id')
+        exam_id = request.data.get('exam_id')
+        subject_id = request.data.get('subject_id')  # single subject
+
+        if not all([school_id, exam_id, subject_id]):
+            return Response({
+                'status': False,
+                'msg': 'Missing required fields: school_id, exam_id, subject_id',
+                'error': 'ValidationError'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            exam_subjects = ExamSubject.objects.filter(
+                school_id=school_id,
+                exam_id=exam_id,
+                subjects=subject_id
+            ).distinct()
+
+            serializer = ExamSubjectSerializer2(exam_subjects, many=True)
+            return Response({
+                'status': True,
+                'msg': 'Exam subjects retrieved successfully',
+                'data': serializer.data
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                'status': False,
+                'msg': 'An error occurred while retrieving exam subjects',
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class ExamTimetableFilterView(APIView): 
+    def post(self, request, *args, **kwargs):
+        try:
+            # Extract filters from the request body
+            filters = request.data.get("filters", {})
+            print("filter",filters)
+
+            if not isinstance(filters, dict):
+                raise ValidationError("Filters must be a dictionary.")
+
+            # Apply dynamic filters
+            queryset = apply_filters(Timetable, filters)
+            
+
+            # Serialize the filtered data
+            serializer = TimetableSerializer(queryset, many=True)
+            return Response({"success": True, "data": serializer.data}, status=200)
+
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=400)
+

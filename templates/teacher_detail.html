@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Daily Report</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 12px;
+      margin: 20px;
+      padding: 0;
+    }
+    .container {
+      position: relative;
+      right:60px;  
+      width: 710px;
+      margin: 0 auto;
+      padding: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0;
+    }
+    th, td {
+      border: 1px solid #000;
+      padding: 4px;
+      text-align: center;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <table>
+      <thead>
+        <tr>
+          <td colspan="3">"ज्ञान, विज्ञान आणि सुसंस्कार यासाठी शिक्षण प्रसार" .प.पु.डॉ.बापूजी साळूंखे.</td>
+        </tr>
+        <tr>
+          <td colspan="3" class="header">श्री. स्वामी विवेकानंद शिक्षण संस्था कोल्हापुर संचालित.
+        </tr>
+        <tr>
+          <td colspan="3">पृथ्वीराज काम मेमोरियल हायस्कूल आणि कॉलेज, लोणी काळभोर, ता. हवेली जि. पुणे</td>
+        </tr>
+        <tr>
+          <td style="text-align: left;"><b style="margin-right: 20px;">महिना</b> {{month}}</td>
+          <td style="text-align: left;"><b style="margin-right: 20px;">दिनांक</b> {{date}}</td>
+          <td style="text-align: left;"><b style="margin-right: 20px;">वार</b> {{day_name}}</td>
+        </tr>
+        <tr>
+          <td style="text-align: left;"><b style="margin-right: 20px;">विषय शिक्षक</b> {{teacher_name}}</td>
+          <td style="text-align: left;" colspan="2"><b style="margin-right: 20px;">दिनविशेष</b> {{data.today_spl}}</td>
+        </tr>
+        <tr>
+          <td style="text-align: left;" colspan="3"><b style="margin-right: 20px;">सुविचार</b>झाडे लावा झाडे जगवा.</td>
+        </tr>
+      </thead>
+    </table>
+    
+    <table>
+      <thead>
+        <tr>
+          <td>तास क्रमांक</td>
+          <td>इयत्ता तुकडी</td>
+          <td>विषय</td>
+          <td>घटक व उपघटक अध्यापन पद्धती</td>
+          <td>शैक्षणिक साधन</td>
+          <td>पाठ्य मुद्दे व फलक कार्य</td>
+          <td>पाठाची उद्दिष्टे व वर्तन बदल</td>
+          <td>शिक्षक कृती</td>
+          <td>विद्यार्थी कृती</td>
+          <td>गृहपाठ / स्वाध्याय</td>
+        </tr>
+        <!-- <tr>
+          <td>१.<br>2.</td>
+          <td>१०क<br>ड</td>
+          <td>विज्ञान</td>
+          <th style="font-size: 20px;" colspan="7">S.S.C.EXAM</th>
+        </tr>
+        <tr>
+          <td>३.<br>४.</td>
+          <td>८अ<br>क</td>
+          <td>गणित</td>
+          <th>circle-chord & Arcproblem solvingb method</th>
+          <td>Chart,PPT</td>
+          <th>Proparties of chord of a circle</th>
+          <td>understands Proparties of chord of circle</td>
+          <td>Teacher Explains by using various examples, chart and ppt.</td>
+          <td>students understand by listning and asking queries</td>
+          <th>solve sum on Proparties of chord of a circle</th>
+        </tr>
+        <tr>
+          <td>५.<br>६.</td>
+          <td>९इ<br>क</td>
+          <td>विज्ञान</td>
+          <th>circle-chord & Arcproblem solvingb method</th>
+          <td>Chart</td>
+          <th>Proparties of chord of a circle</th>
+          <td>understands Proparties of chord of circle</td>
+          <td>Teacher Explains by using various examples, chart and ppt.</td>
+          <td>students understand by listning and asking queries</td>
+          <th>solve sum on Proparties of chord of a circle</th>
+        </tr> -->
+        
+        <!-- {% for rec in data.lec_descriptions %}
+        <tr>
+          <td>{{rec.lec_no}}</td>
+          <td>{{ rec.class_name }}</td>
+          <td>{{ rec.subject }}</td>
+          <td>{{ rec.chapter }}</td>
+          <td>{{ rec.teaching_aids }}</td>
+          <td>{{ rec.teaching_methods }}</td>
+          <td>{{ rec.learning_outcomes }}</td>
+          <td>{{ rec.teacher_activity }}</td>
+          <td>{{ rec.student_activity }}</td>
+          <td>{{ rec.assessment }}</td>
+        </tr>
+        {% endfor %} -->
+        {% for rec in data.lec_descriptions %}
+  <tr>
+    <td>{{ rec.lec_no }}</td>
+    <td>{{ rec.class_name }}</td>
+    <td>{{ rec.subject }}</td>
+
+    {% if rec.is_off %}
+      <td colspan="7" style="text-align: center; color: red; font-weight: bold;">
+        {{ rec.reason|default:"सुट्टी / कारण नमूद नाही" }}
+      </td>
+    {% else %}
+      <td>{{ rec.chapter }}</td>
+      <td>{{ rec.teaching_aids }}</td>
+      <td>{{ rec.teaching_methods }}</td>
+      <td>{{ rec.learning_outcomes }}</td>
+      <td>{{ rec.teacher_activity }}</td>
+      <td>{{ rec.student_activity }}</td>
+      <td>{{ rec.assessment }}</td>
+    {% endif %}
+  </tr>
+{% endfor %}
+
+        <tr>
+          <td colspan="6" style="text-align: left;">शिक्षकाची सही</td>
+          <td colspan="4" style="text-align: left;">मुख्याध्यापक सही</td>
+        </tr>
+      </thead>
+    </table>
+  </div>
+</body>
+</html>

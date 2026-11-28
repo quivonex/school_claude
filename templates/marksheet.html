@@ -1,0 +1,410 @@
+<!-- <!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .header h2 {
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .sub-header {
+            font-size: 14px;
+        }
+
+        .student-details, .academic-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .student-details td {
+            padding: 6px;
+        }
+
+        .academic-table th, .academic-table td {
+            border: 1px solid black;
+            padding: 6px;
+            text-align: center;
+        }
+
+        .section-title {
+            background-color: #d7e4f0;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .footer-table td {
+            border: none;
+            padding-top: 20px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h2>TP INTERNATIONAL SCHOOL</h2>
+        <div class="sub-header">
+            A Sr. Sec. School Affiliated to CBSE New Delhi<br>
+            Sarnath, Varanasi, Uttar Pradesh - 221007<br>
+            School Code: 1548 | Affiliation No: 15486<br>
+            www.resultshosting.net
+        </div>
+        <h3 style="text-decoration: underline;">Report Card (Term-2)</h3>
+    </div>
+
+    <table class="student-details">
+        <tr>
+            <td><strong>Name:</strong> {{ student.name }}</td>
+            <td><strong>Roll No:</strong> {{ student.roll_number }}</td>
+        </tr>
+        <tr>
+            <td><strong>Class:</strong> {{ student.classroom.name }}</td>
+            <td><strong>Generated On:</strong> {{ generated_date }} at {{ generated_time }}</td>
+        </tr>
+    </table>
+
+    <table class="academic-table">
+        <tr class="section-title">
+            <th colspan="4">Academic Performance : Scholastic Areas</th>
+        </tr>
+        <tr>
+            <th>Exam</th>
+            <th>Subject</th>
+            <th>Total Marks</th>
+            <th>Marks Obtained</th>
+        </tr>
+        {% for mark in marks %}
+        <tr>
+            <td>{{ mark.exam_subject.name }}</td>
+            <td>{{ mark.exam_subject.subject.name }}</td>
+            <td>{{ mark.exam_subject.total_marks }}</td>
+            <td>{{ mark.marks_obtained }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+
+    <table class="footer-table" style="width: 100%; margin-top: 40px;">
+        <tr>
+            <td><strong>Date:</strong> {{ generated_date }}</td>
+            <td><strong>Class Teacher</strong></td>
+            <td><strong>Principal</strong></td>
+        </tr>
+    </table>
+
+</body>
+</html> -->
+
+
+
+
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    {% load custom_tags %}
+
+  <meta charset="UTF-8">
+  <title>Report Card</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      font-size: 10px;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      position: relative;
+      right:20px;  
+      width: 740px;
+      margin: 0 auto;
+      border: 1px solid #000;
+      padding: 10px;
+    }
+
+    .school-header {
+      text-align: center;
+      margin-bottom: 5px;
+    }
+
+    .school-header h2 {
+      margin: 2px 0;
+    }
+
+    .school-header img {
+      height: 60px;
+    }
+
+    .report-title {
+      background: #f9f2a4;
+      font-weight: bold;
+      text-align: center;
+      padding: 5px;
+      border: 1px solid #000;
+      margin: 10px 0;
+      height: 20px;
+    }
+
+    .details-table,
+    .academic-table,
+    .coscholastic-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+
+    .details-table td {
+      padding: 5px;
+    }
+
+    .academic-table th,
+    .academic-table td,
+    .coscholastic-table th,
+    .coscholastic-table td {
+      border: 1px solid black;
+      padding: 4px;
+      text-align: center;
+    }
+
+    .section-header {
+      background-color: #A5D6A7;
+      font-weight: bold;
+      height: 23px;
+    }
+
+    .coscholastic-section {
+      background-color: #c9daf8;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .footer-section {
+      margin-top: 30px;
+      border-collapse: collapse;
+      border: 1px solid black;
+    }
+
+    .footer-section td {
+      text-align: left;
+      padding: 15px;
+      border: none;
+    }
+
+    .remarks-box {
+      margin-top: 20px;
+      border: 1px solid #000;
+      height: 20px;
+      padding: 5px;
+    }
+    .center-box {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+}
+
+@page {
+    size: A4;
+    margin: 1cm;
+  }
+
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="school-header">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+   
+        <img src="{{ MEDIA_URL}} {{ school_logo }}" alt="1" class="logo">
+        <!-- <img src='{{ MEDIA_URL }}{{ company.company_logo }}' alt='Company Logo' />  -->
+
+        <!-- <div class="center-box">
+          <h2>{{school.school_name}}</h2>
+          <div> A Sr. Sec. School Affiliated to CBSE New Delhi<br>
+            Sarnath, Varanasi, Uttar Pradesh - 221007<br>
+            School Code: 1548 | Affiliation No: 15486<br>
+    
+            School Website: www.resultshosting.net
+            {{school.address}}
+          </div>
+        </div> -->
+        <div style="flex: 1; text-align: center;">
+          <h2 style="margin-right: 10px;">{{ school.school_name }}</h2>
+          <div>{{ school.address }}</div>
+        </div>
+      
+        <div style="width: 60px;"></div>
+  
+        <!-- <img src="{{ school.school_logo.url }}" alt="logo2"> -->
+        <!-- <img src="{{ MEDIA_URL}} {{ school_logo }}" alt="1" class="logo"> -->
+      </div>
+      <h3>{{exam.name}}   {{exam.year}}</h3>
+   
+    </div>
+
+    <table class="details-table">
+      <tr>
+        <th colspan="2" class="report-title">Student Details</th>
+      </tr>  
+      <tr>
+        <td><strong>Name:</strong> {{ student.first_name }}  {{ student.middle_name }} {{ student.last_name }}</td>
+        <td><strong>Roll No:</strong> {{ student.roll_number }}</td>
+      </tr>
+      <tr>
+        <td><strong>Class:</strong> {{student.standard}} {{ student.division }}</td>
+        <td><strong>Generated On:</strong> {{ generated_date }} at {{ generated_time }}</td>
+      </tr>
+      
+    </table>
+    <br>
+
+    <!-- <table class="academic-table">
+      <tr>
+        <th colspan="100%" class="section-header">
+          Academic Performance : Scholastic Areas (8 Point Scale)
+        </th>
+      </tr>
+    
+      First row: subject and sub-subject headers
+      <tr>
+        <th rowspan="2">Subject</th>
+        <th  colspan="{{ marks.1.exam_subject.name|length }}">Sub-subject</th>
+        <th rowspan="2">Total Mark</th>
+        <th rowspan="2">Mark Obtained</th>
+      </tr>
+    
+      Second row: just the names of each component (e.g., TEST, HOMEWORK, etc.)
+      <tr>
+        {% for mark in marks %}
+      <td>{{ mark.exam_subject.name }}</td>
+      {% endfor %}
+      </tr>
+    
+      Actual data rows per subject
+      {% regroup marks by exam_subject.subject.name as subject_list %}
+    
+      {% for subject in subject_list %}
+        {% for item in subject.list %}
+        <tr>
+          {% if forloop.first %}
+            <td rowspan="{{ subject.list|length }}">{{ item.exam_subject.subject.name }}</td>
+          {% endif %}
+    
+          Marks for sub-subjects
+          {% for component in item.exam_subject.name %}
+            <td>{{ item.marks_obtained }}</td>
+          {% endfor %}
+          <td>{{ item.exam_subject.total_marks }}</td>
+          <td>{{ item.marks_obtained }}</td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+    </table> -->
+    
+    <table >
+        <thead>
+            <tr>
+                <th>Subject</th>
+                {% for ex_sub in exam.examsubject_set.all %}
+                    <th>{{ ex_sub.name }}</th>
+                {% endfor %}
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody>
+          {% for subject in subjects %}
+              <tr>
+                  <td>{{ subject.name }}</td>
+                  {% for ex_sub in exam.examsubject_set.all %}
+                      <td>
+                          {{ marks_by_subject|get_item:subject.id|get_item:ex_sub.id|default:"0" }}
+                         
+                      
+                      </td>
+                  {% endfor %}
+                  <td><strong>{{ subject_totals|get_item:subject.id }}</strong></td>
+              </tr>
+          {% endfor %}
+          <tr>
+            <td colspan="{{ exam.examsubject_set.count|add:'1' }}"><strong>Grand Total</strong></td>
+            <td><strong>{{ grand_total }}/{{max_Gtotal}}</strong></td>
+            <!-- <td colspan="{{ exam.examsubject_set.count|add:'1' }}"><strong>Percentage</strong></td>
+            <td><strong>{{ percentage}}</strong></td> -->
+            <!-- percentage -->
+        </tr>
+        <tr>
+          <!-- <td colspan="{{ exam.examsubject_set.count|add:'1' }}"><strong>Grand Total</strong></td>
+          <td><strong>{{ grand_total }}/{{max_Gtotal}}</strong></td> -->
+          <td colspan="{{ exam.examsubject_set.count|add:'1' }}"><strong>Percentage</strong></td>
+          <td><strong>{{ percentage}}%</strong></td>
+          <!-- percentage -->
+      </tr>
+        </tbody>
+        
+      </table> 
+  
+    <!-- <table>
+    <thead>
+        <tr>
+            <th>Subject</th>
+            {% for ex_sub in exam.examsubject_set.all %}
+                <th>{{ ex_sub.name }}</th>
+            {% endfor %}
+            <th>Total</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for subject, exam_subject_marks in marks_by_subject.items %}
+            <tr>
+                <td>{{ subject.name }}</td>
+                {% for ex_sub in exam.examsubject_set.all %}
+                    <td>
+                        {{ exam_subject_marks|get_item:ex_sub|default:"0" }}
+                    </td>
+                {% endfor %}
+                <td><strong>{{ subject_totals|get_item:subject }}</strong></td>
+            </tr>
+        {% endfor %}
+        <tr>
+            <td colspan="{{ exam.examsubject_set.count|add:'1' }}"><strong>Grand Total</strong></td>
+            <td><strong>{{ grand_total }}</strong></td>
+        </tr>
+    </tbody>
+</table> -->
+
+
+    <div class="remarks-box">
+      <strong>Class Teacher Remarks :</strong>
+    </div>
+
+    <table class="footer-section" width="100%">
+      <tr>
+        <td><strong>Date:</strong> {{ generated_date }}</td>
+        <td></td>
+        <td></td>
+      </tr>
+      <tr>
+        <td><strong>Place :</strong></td>
+        <td><strong>Class Teacher</strong></td>
+        <td><strong>Principal</strong></td>
+      </tr>
+    </table>
+  </div>
+</body>
+</html>

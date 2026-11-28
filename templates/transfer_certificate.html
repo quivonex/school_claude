@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Leaving Certificate</title>
+    <style>
+        body {
+            font-family: 'Times New Roman', serif;
+            text-align: center;
+            border: 5px double black;
+            padding: 40px;
+            width: 90%;
+            margin: auto;
+        }
+        h2 {
+            text-decoration: underline;
+            font-size: 28px;
+        }
+        .certificate-content {
+            text-align: left;
+            margin-top: 40px;
+            font-size: 18px;
+            line-height: 1.8;
+        }
+        .footer {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 60px;
+            font-size: 16px;
+        }
+        .footer div {
+            width: 30%;
+            text-align: center;
+        }
+        .seal {
+            font-size: 40px;
+        }
+        .header-school {
+            font-size: 22px;
+            font-weight: bold;
+        }
+        .sub-header {
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-school">
+
+        {{ trust.slogan}}<br><br>
+     
+        {{ trust.name}}<br><br>
+
+        {{ schoolDetails.school_name }} ,
+        {{ schoolDetails.address }}<br><br>
+    </div>
+    <div class="sub-header">
+        
+        Contact: {{ schoolDetails.contact_number }} | Email: {{ schoolDetails.email_id }}
+    </div> 
+     
+    <h2> LEAVING CERTIFICATE</h2>
+
+    <div class="certificate-content">
+        <p>This is to certify that Mr./Ms. <strong>{{ student.first_name }} {{ student.last_name }}</strong>, S/O or D/O of Mr./Ms. 
+        <strong>{{ student.parent_full_name }}</strong>, was studying in our school <strong>{{ schoolDetails.school_name }}</strong>.</p>
+
+        <p>He/She was enrolled under Admission No: <strong>{{ student.register_no }}</strong> and studied in class 
+        <strong>{{ student.standard }}</strong> th, division <strong>{{ student.division }}</strong> with roll number <strong>{{ student.roll_number }}</strong>.</p>
+
+        <p>He/She attended the school from <strong>{{ student.admission_date|date:"d-m-Y" }}</strong> to 
+        <strong>{{ student.school_left_date|date:"d-m-Y" }}</strong>. Reason for leaving: <strong>{{ student.reason_left_school }}</strong>.</p>
+
+        <p>His/Her behavior and conduct during the period was: <strong>{{ student.behaviour }}</strong>.</p>
+
+        <p>We wish him/her all the best in future endeavors.</p>
+    </div>
+
+    <div class="footer">
+        <div>
+            <strong>SIGNATURE REGISTRAR/<br>PRINCIPAL/DEAN</strong>
+        </div>
+        <div>
+            <span class="seal">🏅</span><br>
+            <strong>{{ schoolDetails.school_name }}<br>{{ schoolDetails.address }}<br>(OFFICIAL SEAL)</strong>
+        </div>
+        <div>
+            <strong>Date: {{ date }}</strong>
+        </div>
+    </div>
+</body>
+</html>

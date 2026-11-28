@@ -1,0 +1,306 @@
+from django.shortcuts import render
+
+# Create your views here.
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import State,District,Taluka
+from .serializers import StateSerializer,DistrictSerializer,TalukaSerializer
+from django.shortcuts import get_object_or_404
+
+# CREATE
+class StateCreateAPIView(APIView):
+    def post(self, request):
+        serializer = StateSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({
+                'msg': 'State created successfully',
+                'status': 'success',
+                'data': serializer.data
+            }, status=status.HTTP_201_CREATED)
+        return Response({
+            'msg': 'Validation failed',
+            'status': 'error',
+            'errors': serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+# UPDATE
+class StateUpdateAPIView(APIView):
+    def post(self, request):
+        state_id = request.data.get('id')
+        state_instance = get_object_or_404(State, id=state_id)
+        
+        serializer = StateSerializer(state_instance, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({
+                'msg': 'State updated successfully',
+                'status': 'success',
+                'data': serializer.data
+            }, status=status.HTTP_200_OK)
+        return Response({
+            'msg': 'Validation failed',
+            'status': 'error',
+            'errors': serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+# RETRIEVE SINGLE
+class StateRetrieveAPIView(APIView):
+    def post(self, request):
+        state_id = request.data.get('id')
+        state_instance = get_object_or_404(State, id=state_id)
+        serializer = StateSerializer(state_instance)
+        return Response({
+            'msg': 'State fetched successfully',
+            'status': 'success',
+            'data': serializer.data
+        }, status=status.HTTP_200_OK)
+
+
+# RETRIEVE ALL
+class StateListActiveAPIView(APIView):
+    def post(self, request):
+        states = State.objects.filter(is_active=True,flag=True).order_by('state_name')
+        serializer = StateSerializer(states, many=True)
+        return Response({
+            'msg': 'All states fetched successfully',
+            'status': 'success',
+            'data': serializer.data
+        }, status=status.HTTP_200_OK)
+
+# RETRIEVE ALL
+class StateListAPIView(APIView):
+    def post(self, request):
+        states = State.objects.filter(flag=True).order_by('state_name')
+        serializer = StateSerializer(states, many=True)
+        return Response({
+            'msg': 'All states fetched successfully',
+            'status': 'success',
+            'data': serializer.data
+        }, status=status.HTTP_200_OK)
+    
+
+# RETRIEVE SINGLE
+class StateDeleteAPIView(APIView):
+    def post(self, request):
+        state_id = request.data.get('id')
+        state_instance = get_object_or_404(State, id=state_id)
+        state_instance.flag=False
+        state_instance.save()
+        # serializer = StateSerializer(state_instance)
+        return Response({
+            'msg': 'State Deleted successfully',
+            'status': 'success',
+            
+        }, status=status.HTTP_200_OK)
+    
+
+# ////////////////////////////////////////////////////////////
+
+from .models import State  # make sure this is imported
+
+class DistrictCreateAPIView(APIView):
+    def post(self, request):
+        state_id = request.data.get('state')
+        if not state_id:
+            return Response({
+                'msg': 'State ID is required',
+                'status': 'error'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        # Explicitly check if the state exists
+        if not State.objects.filter(id=state_id, is_active=True, flag=True).exists():
+            return Response({
+                'msg': 'Invalid state ID or state is inactive',
+                'status': 'error'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer = DistrictSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({
+                'msg': 'District created successfully',
+                'status': 'success',
+                'data': serializer.data
+            }, status=status.HTTP_201_CREATED)
+        return Response({
+            'msg': 'Validation failed',
+            'status': 'error',
+            'errors': serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+class DistrictUpdateAPIView(APIView):
+    def post(self, request):
+        district_id = request.data.get('id')
+        if not district_id:
+            return Response({
+                'msg': 'District ID is required',
+                'status': 'error'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        district_instance = get_object_or_404(District, id=district_id)
+
+        # Optional: Validate state ID if provided
+        state_id = request.data.get('state')
+        if state_id:  # Only validate if it's being updated
+            if not State.objects.filter(id=state_id, is_active=True, flag=True).exists():
+                return Response({
+                    'msg': 'Invalid state ID or state is inactive',
+                    'status': 'error'
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer = DistrictSerializer(district_instance, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({
+                'msg': 'District updated successfully',
+                'status': 'success',
+                'data': serializer.data
+            }, status=status.HTTP_200_OK)
+        return Response({
+            'msg': 'Validation failed',
+            'status': 'error',
+            'errors': serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+# ///
+
+
+# RETRIEVE SINGLE
+class DistrictRetrieveAPIView(APIView):
+    def post(self, request):
+        district_id = request.data.get('id')
+        district_instance = get_object_or_404(District, id=district_id)
+        serializer = DistrictSerializer(district_instance)
+        return Response({
+            'msg': 'District fetched successfully',
+            'status': 'success',
+            'data': serializer.data
+        }, status=status.HTTP_200_OK)
+
+
+# RETRIEVE ALL
+class DistrictListActiveAPIView(APIView):
+    def post(self, request):
+        districts = District.objects.filter(is_active=True, flag=True).order_by('district_name')
+        serializer = DistrictSerializer(districts, many=True)
+        return Response({
+            'msg': 'All districts fetched successfully',
+            'status': 'success',
+            'data': serializer.data
+        }, status=status.HTTP_200_OK)
+
+class DistrictListAPIView(APIView):
+    def post(self, request):
+        districts = District.objects.filter(flag=True).order_by('district_name')
+        serializer = DistrictSerializer(districts, many=True)
+        return Response({
+            'msg': 'All districts fetched successfully',
+            'status': 'success',
+            'data': serializer.data
+        }, status=status.HTTP_200_OK)
+
+
+# DELETE (SOFT DELETE)
+class DistrictDeleteAPIView(APIView):
+    def post(self, request):
+        district_id = request.data.get('id')
+        district_instance = get_object_or_404(District, id=district_id)
+        district_instance.flag = False
+        district_instance.save()
+        return Response({
+            'msg': 'District deleted successfully',
+            'status': 'success'
+        }, status=status.HTTP_200_OK)
+    
+
+# Taluka 
+
+
+
+# CREATE
+class TalukaCreateAPIView(APIView):
+    def post(self, request):
+        state_id = request.data.get('state')
+        district_id = request.data.get('district')
+
+        if not all([state_id, district_id]):
+            return Response({'msg': 'State and District IDs are required', 'status': 'error'}, status=400)
+
+        if not State.objects.filter(id=state_id, is_active=True, flag=True).exists():
+            return Response({'msg': 'Invalid or inactive state ID', 'status': 'error'}, status=400)
+
+        if not District.objects.filter(id=district_id, is_active=True, flag=True).exists():
+            return Response({'msg': 'Invalid or inactive district ID', 'status': 'error'}, status=400)
+
+        serializer = TalukaSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({'msg': 'Taluka created successfully', 'status': 'success', 'data': serializer.data}, status=201)
+        return Response({'msg': 'Validation failed', 'status': 'error', 'errors': serializer.errors}, status=400)
+
+
+# UPDATE
+class TalukaUpdateAPIView(APIView):
+    def post(self, request):
+        taluka_id = request.data.get('id')
+        if not taluka_id:
+            return Response({'msg': 'Taluka ID is required', 'status': 'error'}, status=400)
+
+        taluka_instance = get_object_or_404(Taluka, id=taluka_id)
+
+        state_id = request.data.get('state')
+        district_id = request.data.get('district')
+
+        if state_id and not State.objects.filter(id=state_id, is_active=True, flag=True).exists():
+            return Response({'msg': 'Invalid or inactive state ID', 'status': 'error'}, status=400)
+
+        if district_id and not District.objects.filter(id=district_id, is_active=True, flag=True).exists():
+            return Response({'msg': 'Invalid or inactive district ID', 'status': 'error'}, status=400)
+
+        serializer = TalukaSerializer(taluka_instance, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({'msg': 'Taluka updated successfully', 'status': 'success', 'data': serializer.data}, status=200)
+        return Response({'msg': 'Validation failed', 'status': 'error', 'errors': serializer.errors}, status=400)
+
+
+# RETRIEVE SINGLE
+class TalukaRetrieveAPIView(APIView):
+    def post(self, request):
+        taluka_id = request.data.get('id')
+        taluka_instance = get_object_or_404(Taluka, id=taluka_id)
+        serializer = TalukaSerializer(taluka_instance)
+        return Response({'msg': 'Taluka fetched successfully', 'status': 'success', 'data': serializer.data}, status=200)
+
+
+# RETRIEVE ALL
+class TalukaListAPIView(APIView):
+    def post(self, request):
+        talukas = Taluka.objects.filter(flag=True).order_by('taluka_name')
+        serializer = TalukaSerializer(talukas, many=True)
+        return Response({'msg': 'All talukas fetched successfully', 'status': 'success', 'data': serializer.data}, status=200)
+
+
+class TalukaListActiveAPIView(APIView):
+    def post(self, request):
+        talukas = Taluka.objects.filter(is_active=True, flag=True).order_by('taluka_name')
+        serializer = TalukaSerializer(talukas, many=True)
+        return Response({'msg': 'All talukas fetched successfully', 'status': 'success', 'data': serializer.data}, status=200)
+
+
+# DELETE (Soft delete)
+class TalukaDeleteAPIView(APIView):
+    def post(self, request):
+        taluka_id = request.data.get('id')
+        taluka_instance = get_object_or_404(Taluka, id=taluka_id)
+        taluka_instance.flag = False
+        taluka_instance.save()
+        return Response({'msg': 'Taluka deleted successfully', 'status': 'success'}, status=200)

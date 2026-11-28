@@ -1,0 +1,403 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Salary Slip</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/css/bootstrap.min.css">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 16px;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .header {
+            padding: 10px 0;
+           
+        }
+
+        .info-table, .salary-table {
+            width: 100%;
+            border-collapse: collapse;
+           
+        }
+
+        th, td {
+            padding: 8px 10px;
+            border: 1px solid #000;
+            text-align: center;
+        }
+
+        .info-table th {
+            width: 25%;
+            background-color: white;
+        }
+
+        .salary-table th {
+            background-color: white;
+            text-align: center;
+        }
+
+        .net-pay {
+            background-color: #f0f0f0;
+        }
+
+        .footer-note {
+            margin-top: 50px;
+            font-size: 20px;
+            text-align: right;
+            color: black;
+        }
+
+        .school-logo {
+            max-height: 100px;
+            width: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <table style="width: 100%;">
+            <tr>
+                <td style="width: 30%;" rowspan="2">
+                    <img src="{{ MEDIA_URL }}{{ school_logo }}" alt="School Logo" class="school-logo">
+                </td>
+                <td style="text-align: center;">
+                    <h2>{{ school.school_name }}</h2>
+                </td>
+            </tr>
+            <tr>
+                <td style="text-align: center;">
+                    Address: {{ school.address }}
+                </td>
+            </tr>
+        </table>
+   
+
+    <table class="info-table table">
+        <tr>
+            <th colspan="1" style="border: 1px solid black; text-align: left;font-weight:bold;font-size:15px;">Name</th>
+            <th colspan="3" style="border: 1px solid black; text-align: left;">{{ teacher }}</th>
+               
+              
+            </tr>
+            
+        <tr>
+            <th>UAN Number</th>
+            <td>{{ uan_number }}</td>
+            <th>PF Number</th>
+            <td>{{ pf_number }}</td>
+        </tr>
+        <tr>
+            <th>ESIC Number</th>
+            <td>{{ esic_number }}</td>
+            <th>Present Days</th>
+            <td>{{ present_days }}</td>
+        </tr>
+        <tr>
+            <th>Month</th>
+            <td>{{ month }}</td>
+            <th>Total days</th>
+            <td>{{ total_days_in_month }}</td>
+           
+           
+           
+        </tr> 
+    </table>
+
+    <table class="salary-table table">
+        <tr>
+            <th class="col-3">Earnings</th>
+            <th class="col-3">Amount </th>
+            <th class="col-3">Deductions</th>
+            <th class="col-3">Amount </th>
+        </tr>
+       <tr>
+            <td>Basic Salary</td>
+            <td>{{ earned_basic_salary }}</td>
+            <td>pf_amount</td>
+            <td>{{ pf_amount }}</td>
+        </tr>
+          <tr>
+            <td>HRA</td>
+            <td>{{ hra }}</td>
+            <td>prof_tax_amount</td>
+            <td>{{ prof_tax_amount }}</td>
+        </tr>
+        <tr>
+            <td>Special Allowance</td>
+            <td>{{ special_allowance }}</td>
+            <td>ESIC</td>
+            <td>{{ esic_amount }}</td>
+        </tr>
+         <tr>
+            <td>Conveyance Allowance</td>
+            <td>{{ conveyance_allowance }}</td>
+            <td>MLWF</td>
+            <td>{{ mlwf_amount }}</td>
+        </tr>
+        <tr>
+            <td>Salary Difference</td>
+            <td>{{ salary_difference }}</td>
+            <td style="width:200px;"></td>
+            <td style="width:200px;"></td>
+        </tr>
+        <tr class="net-pay">
+            <td>Gross Earnings</td>
+            <td>{{ gross_salary }}</td>
+            <td>Total Deductions</td>
+            <td>{{ deduction_total }}</td>
+        </tr>
+        <tr class="net-pay">
+            <td style="width:200px;"></td>
+            <td><strong>NET PAY</strong></td>
+            <td><strong>{{ net_salary }}</strong></td>
+            <td style="width:200px;"></td>
+        </tr> 
+        <tr>
+            <th colspan="1">Net Pay (in words)</th>
+            <td colspan="3">{{ net_pay_in_words }}</td>
+        </tr>
+    </table>
+
+    <div >
+        <p class="footer-note"> signature.</p>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+ 
+ {% comment %} <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Salary Slip</title>
+  <style>
+    
+        
+        body {
+          font-family: 'Arial', sans-serif;
+          font-size: 12pt;
+          margin: 0;
+          position: relative;
+          min-height: 100vh;
+       
+        }
+ 
+      
+      
+        .letterhead {
+          display: grid;
+          grid-template-columns: 90px 1fr;
+          align-items: center;
+          text-align: left;
+          margin-left: 5px;
+
+        }
+        
+        .letterhead img {
+          width: 90px;
+          height: auto;
+          margin-top: 20px; /* yaha se thoda niche kar sakte ho */
+        }
+        
+        .header-text {
+          text-align: center;
+        
+        }
+        
+        .header-text h2 {
+          margin: 0;
+          font-size: 16pt;
+        }
+        
+        .header-text p {
+          margin: 0;
+          font-size: 10pt;
+        }
+        
+    
+    hr {
+      border: 0;
+      border-top: 1pt solid black;
+      margin: 10px 0;
+    }
+    .title {
+      text-align: center;
+      font-weight: bold;
+      font-size: 14pt;
+      margin-bottom: 10px;
+      letter-spacing: 0.5px;
+    }
+    .info-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+    }
+    .info-table td {
+      padding: 5px 10px;
+      font-size: 11pt;
+      vertical-align: top;
+    }
+    .columns {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px; 
+    }
+    .earnings, .deductions {
+      width: 48%;
+      border: 1pt solid black;
+      border-collapse: collapse;
+    }
+    .earnings th, .deductions th {
+      background-color: #f0f0f0;
+      text-align: left;
+      padding: 6px 10px;
+      font-weight: bold;
+      border-bottom: 1pt solid black;
+    }
+    .earnings td, .deductions td {
+      padding: 1px 4px;
+      border-bottom: 0.5pt solid #ccc;
+    }
+    
+    .totals {
+      width: 100%;
+      margin-top: 20px;
+    }
+    .totals td {
+      padding: 4px 8px;
+      font-size: 11pt;
+    }
+    .net-pay {
+      margin-top: 15px;
+      font-size: 13pt;
+      font-weight: bold;
+    }
+    .note {
+      font-size: 10pt;
+      margin-top: 15px;
+      text-align: center;
+    }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 40px;
+      font-size: 11pt;
+    }
+    .footer .sign-line {
+      border-top: 1pt solid black;
+      width: 200px;
+      font-weight: bold;
+      text-align: right;
+      padding-top: 60px;
+    }
+   
+  </style>
+</head>
+<body>
+
+
+  
+<div class="page-border">
+    
+  <div class="letterhead ">
+    <img src="{{ MEDIA_URL}} {{school_logo }}" alt="Logo">   
+    <div class="header-text">
+      <h2>{{ school.school_name }}</h2>
+      <p>{{ school.address }}</p>
+    </div>
+  </div>
+  <hr>
+
+  <div class="title">
+    Salary Slip For The Month Of {{ month }}
+  <hr>  
+  </div>
+
+  <table class="info-table">
+    <tr>
+      <td><b>Teacher Name :</b> {{ teacher }}</td>
+      <td><b>register_id :</b> {{ register_id }}</td>
+    </tr>
+    <tr>
+      <td><b>pf_number :</b> {{ pf_number }}</td>
+      <td><b>UAN No. :</b> {{ uan_number }}</td>
+    </tr>
+    <tr>
+      <td><b>Esic_number :</b> {{ esic_number }}</td>
+      <td><b>Aadhar No. :</b> {{ aadhar_no }}</td>
+    </tr>
+    <tr>
+      <td><b>contact_no :</b> {{ contact_no }}</td>
+      <td><b>Present Days . :</b> {{ present_days }}</td>
+    </tr>
+   
+  </table>
+
+  <div class="columns">
+  <div class="column">
+    <table class="earnings">
+      <tr><th>Earning</th><th style="width:200px;">Amount</th></tr>
+      {% for earning in earnings %}
+      <tr>
+        <td>{{ earning.name }}</td>
+        <td>{{ earning.amount }}</td>
+      </tr>
+      {% endfor %}
+      <tr><td><b>Basic Salary</b></td><td><b>{{ basic_salary }}</b></td></tr>
+      <tr><td><b>HRA</b></td><td><b>{{ hra }}</b></td></tr>
+      <tr><td><b>Special Allowance</b></td><td><b>{{ special_allowance }}</b></td></tr>
+      <tr><td><b>Conveyance Allowance</b></td><td><b>{{ conveyance_allowance }}</b></td></tr>
+      <tr><td><b>Salary Difference</b></td><td><b>{{ salary_difference }}</b></td></tr>
+    </table>
+
+
+    <div class="column" style="margin-top:'40px'">
+    <table class="deductions">
+      <tr><th>Deductions</th><th style="width:200px">Amount</th></tr>
+      
+      {% for deduction in deductions %}
+      <tr>
+        <td>{{ deduction.name }}</td>
+        <td>{{ deduction.amount }}</td>
+      </tr>
+      {% endfor %}
+      <tr><td><b>pf_amount</b></td><td><b>{{ pf_amount }}</b></td></tr>
+      <tr><td><b>esic_amount</b></td><td><b>{{ esic_amount }}</b></td></tr>
+      <tr><td><b>mlwf_amount</b></td><td><b>{{ mlwf_amount }}</b></td></tr>
+      <tr><td><b>prof_tax_amount</b></td><td><b>{{ prof_tax_amount }}</b></td></tr>
+     
+    </table>
+  </div>
+
+  <table class="totals">
+    
+    <tr><td><b>Gross Earning :</b></td><td>{{ gross_salary }}</td></tr>
+    <tr><td><b>Gross Deduction :</b></td><td>{{ deduction_total }}</td></tr>
+    <tr><td><b>Net Payable :</b></td><td>{{ net_salary }}</td></tr>
+  </table>
+
+  <div class="net-pay">
+    <hr>
+    Net Payable (In Words) : {{ net_pay_in_words }}
+  </div>
+
+  
+
+  <div class="footer">
+   
+    <div class="sign-line">Signature</div>
+  </div>
+
+</div>QuivoNex@$989
+
+
+</body>
+</html> {% endcomment %}

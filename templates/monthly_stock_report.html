@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+    <meta charset="UTF-8">
+    <title>मासिक साठा अहवाल</title>
+    <style>
+        @font-face {
+            font-family: 'Mangal';
+            src: url('file:///absolute/path/to/fonts/mangal.ttf') format('truetype'); /* Update path in view */
+        }
+
+        body {
+            font-family: 'Mangal', sans-serif;
+            padding: 40px;
+            margin: 0;
+            color: #000;
+            background-color: #fff;
+        }
+
+        .institution-info {
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .report-title {
+            text-align: center;
+            font-size: 26px;
+            font-weight: bold;
+            margin: 20px 0 5px;
+        }
+
+        .report-meta {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 5px;
+            font-size: 14px;
+        }
+
+        .divider {
+            border-top: 2px solid #444;
+            margin: 20px 0 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 15px;
+            margin-top: 10px;
+        }
+
+        th, td {
+            padding: 10px 12px;
+            border: 1px solid #666;
+            text-align: center;
+        }
+
+        th {
+            background-color: #2E7D32;
+            color: white;
+            border: 1px solid #333;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f3f3f3;
+        }
+
+        .footer {
+            text-align: center;
+            font-size: 13px;
+            margin-top: 40px;
+            border-top: 1px solid #aaa;
+            padding-top: 10px;
+        }
+
+        .signature {
+            margin-top: 50px;
+            text-align: right;
+        }
+
+        .signature p {
+            display: inline-block;
+            border-top: 1px solid #000;
+            width: 200px;
+            padding-top: 5px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="institution-info">
+        <strong>शाळेचे नाव:</strong> आदर्श माध्यमिक विद्यालय<br>
+        <strong>पत्ता:</strong> पुणे, महाराष्ट्र<br>
+        <strong>फोन:</strong> ०२२-२२४४५५६६<br>
+    </div>
+
+    <div class="report-title">मासिक साठा अहवाल</div>
+
+    <div class="report-meta">
+        <div><strong>महिना:</strong>
+            {% if month == 'Jan' %} जानेवारी
+            {% elif month == 'Feb' %} फेब्रुवारी
+            {% elif month == 'Mar' %} मार्च
+            {% elif month == 'Apr' %} एप्रिल
+            {% elif month == 'May' %} मे
+            {% elif month == 'Jun' %} जून
+            {% elif month == 'Jul' %} जुलै
+            {% elif month == 'Aug' %} ऑगस्ट
+            {% elif month == 'Sep' %} सप्टेंबर
+            {% elif month == 'Oct' %} ऑक्टोबर
+            {% elif month == 'Nov' %} नोव्हेंबर
+            {% elif month == 'Dec' %} डिसेंबर
+            {% else %} {{ month }}
+            {% endif %}
+        </div>
+        <div><strong>वर्ष:</strong> {{ year }}</div>
+        <div><strong>तयार दिनांक:</strong> {{ generated_date }}</div>
+        <div><strong>वेळ:</strong> {{ generated_time }}</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>सामानाचे नाव</th>
+                <th>मुख्य साठा (किलो)</th>
+                <th>वाया गेलेला साठा (किलो)</th>
+                <th>वापरलेला साठा (किलो)</th>
+                <th>उरलेला साठा (किलो)</th>
+                <th>महिना</th>
+                <th>वर्ष</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for stock in stocks %}
+            <tr>
+                <td>{{ stock.name }}</td>
+                <td>{{ stock.main_quantity }}</td>
+                <td>{{ stock.waste_quantity }}</td>
+                <td>{{ stock.used_quantity }}</td>
+                <td>{{ stock.balance_quantity }}</td>
+                <td>
+                    {% if stock.month == 'Jan' %} जानेवारी
+                    {% elif stock.month == 'Feb' %} फेब्रुवारी
+                    {% elif stock.month == 'Mar' %} मार्च
+                    {% elif stock.month == 'Apr' %} एप्रिल
+                    {% elif stock.month == 'May' %} मे
+                    {% elif stock.month == 'Jun' %} जून
+                    {% elif stock.month == 'Jul' %} जुलै
+                    {% elif stock.month == 'Aug' %} ऑगस्ट
+                    {% elif stock.month == 'Sep' %} सप्टेंबर
+                    {% elif stock.month == 'Oct' %} ऑक्टोबर
+                    {% elif stock.month == 'Nov' %} नोव्हेंबर
+                    {% elif stock.month == 'Dec' %} डिसेंबर
+                    {% else %} {{ stock.month }}
+                    {% endif %}
+                </td>
+                <td>{{ stock.year }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="signature">
+        <p>मुख्याध्यापक</p>
+    </div>
+
+    <div class="footer">
+        <p>School Inventory System © {{ year }} | Generated by School Application</p>
+    </div>
+
+</body>
+</html>

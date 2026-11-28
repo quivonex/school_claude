@@ -1,0 +1,1855 @@
+import io
+import barcode
+from django.forms import ValidationError
+from django.http import HttpResponse
+import qrcode
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from django.shortcuts import get_object_or_404
+
+from marksheet.models import AcademicYear
+from superuser.firebase_utils import send_push_notification
+from update_app.models import FCMDevice
+from school_class_teacher.serializers import TeacherProfileSerializer
+from school_class_teacher.models import teacherProfile
+from school_profile.filters import apply_filters
+from school_classroom.models import Classroom
+from student_addmission.models import Admission
+from .models import StudentProfile
+from .serializers import StudentProfileSerializer
+from school_profile.models import Trust, schoolDetails
+
+from django.conf import settings
+from django.contrib.auth.hashers import check_password
+
+class StudentProfileCreateView(APIView):
+    def post(self, request):
+        print("req",request.data)
+        
+        # admission_form_id = request.data.get("admission_form_id")
+       
+
+        try:
+            # admission_form = Admission.objects.get(id=admission_form_id)
+            school_obj = schoolDetails.objects.get(id=request.data.get("school"))
+            school_id=request.data.get("school")
+        except Admission.DoesNotExist:
+            return Response(
+                {
+                    "message": "Invalid admission_form_id. Record not found.",
+                    "status": "error",
+                    "data": None
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+        except schoolDetails.DoesNotExist:
+            return Response(
+                {
+                    "message": "Invalid school_id. School not found.",
+                    "status": "error",
+                    "data": None
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Fetch classroom based on standard and division
+        standard = request.data.get("standard")
+        division = request.data.get("division")
+        print("standard",standard)
+        print("division",division)
+
+        classroom = Classroom.objects.filter(standard=standard, division=division, school=school_obj).first()
+
+        if not classroom:
+            return Response(
+                {
+                    "message": "No classroom found for the given standard and division.",
+                    "status": "error",
+                    "data": None
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Prepare student profile data
+        student_data = {
+            # "admission_form": admission_form.id,
+            "school": request.data.get("school"),
+            "first_name":request.data.get("first_name"),
+            "middle_name":request.data.get("middle_name") ,
+            "last_name": request.data.get("last_name"),
+            "date_of_birth":request.data.get("date_of_birth"),
+            "gender":request.data.get("gender"),
+            "blood_group":request.data.get("blood_group"),
+            "religion": request.data.get("religion"),
+            "caste": request.data.get("caste"),
+            "birth_place":request.data.get("birth_place"),
+            "category":request.data.get("category"),
+            "aadhar_card_number": request.data.get("aadhar_card_number"),
+            "birth_certificate": request.FILES.get("birth_certificate", None),
+            "student_photo": request.FILES.get("student_photo", None),
+            "parent_full_name":request.data.get("parent_full_name"),
+            "guardian_full_name":request.data.get("guardian_full_name"),
+            "parent_mobile":request.data.get("parent_mobile"),
+            "guardian_mobile":request.data.get("guardian_mobile"),
+            "parent_occupation":request.data.get("parent_occupation"),
+            "guardian_occupation":request.data.get("guardian_occupation"),
+            "parent_education": request.data.get("parent_education"),
+            "guardian_education": request.data.get("guardian_education"),
+            "mother_full_name":request.data.get("mother_full_name"),
+            "mother_occupation":request.data.get("mother_occupation"),
+            "annual_income":request.data.get("annual_income"),
+            "guardian_relation":request.data.get("guardian_relation"),
+            "parent_address":request.data.get("parent_address"),
+            "guardian_address":request.data.get("guardian_address"),
+            "state":request.data.get("state"),
+            "pin_code": request.data.get("pin_code"),
+            "disability": request.data.get("disability"),
+            "type_of_disability":request.data.get("type_of_disability"),
+            "medical_certificate": request.FILES.get("medical_certificate", None), 
+            # "medical_certificate": admission_form.medical_certificate,
+            "parent_email":request.data.get("parent_email"),
+            "nationality":request.data.get("nationality"),
+            "mother_tongue":request.data.get("mother_tongue"),
+            "rte_number":request.data.get("rte_number"),
+            "saral_id": request.data.get("saral_id"),
+            "classroom":classroom.id,  # Assign the found classroom
+            "username": request.data.get("username"),
+            "password": request.data.get("password"),
+            "roll_number":request.data.get("roll_number"),
+            "standard":request.data.get("standard"),
+            "division":request.data.get("division"),
+        }
+        # 
+        student_data['admission_form'] = None
+
+        # Serialize and save the student profile
+        serializer = StudentProfileSerializer(data=student_data)
+        if serializer.is_valid():
+            
+            student_profile = serializer.save()
+            qr_code_url = generate_student_qr(student_profile.id)
+            # assign_roll_numbers(standard, division, school_id)
+            return Response(
+                {
+                    "message": "Student profile created successfully.",
+                    "status": "success",
+                    "data": {
+                    **serializer.data,
+                    "qr_code_url": qr_code_url
+                } 
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            {
+                "message": "Failed to create student profile.",
+                "status": "error",
+                "data": serializer.errors
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    
+
+class StudentProfileRetrieveView(APIView):
+    def post(self, request):
+        student_id = request.data.get("student_id")
+        school_id = request.data.get("school_id")
+
+        if not student_id or not school_id:
+            return Response(
+                {
+                    "message": "Missing required fields: student_id and school_id.",
+                    "status": "error",
+                    "data": None
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        student = get_object_or_404(StudentProfile, id=student_id, school_id=school_id)
+        serializer = StudentProfileSerializer(student, context={"request": request})
+
+        # ✅ Combine full name
+        student_full_name = " ".join(filter(None, [
+            student.first_name, 
+            student.middle_name, 
+            student.last_name
+        ]))
+
+        # ✅ Get classroom details
+        classroom = Classroom.objects.filter(
+            standard=student.standard,
+            division=student.division,
+            school_id=school_id
+        ).first()
+
+        # ✅ Get class teacher details
+        class_teacher_name = "No Teacher Assigned"
+        if classroom and classroom.class_teacher:
+            class_teacher_name = " ".join(filter(None, [
+                classroom.class_teacher.first_name, 
+                classroom.class_teacher.middel_name, 
+                classroom.class_teacher.last_name
+            ]))
+
+        # ✅ Handle `student_photo` field
+        student_photo_url = None
+        if hasattr(student, "student_photo") and student.student_photo:
+            student_photo_url = request.build_absolute_uri(student.student_photo.url)
+
+        # ✅ Construct response
+        response_data = {
+            "id": student.id,
+            "full_name": student_full_name,
+            "standard": student.standard,
+            "division": student.division,
+            "class_teacher_name": class_teacher_name,
+            "student_photo": student_photo_url,  # ✅ Now it correctly uses `student_photo`
+            **serializer.data  
+        }
+
+        return Response(
+            {
+                "message": "Student profile retrieved successfully.",
+                "status": "success",
+                "data": response_data
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+
+        
+class StudentProfileRetrieve(APIView):
+    def post(self, request):
+        standard = request.data.get("standard")
+        division = request.data.get("division")
+        id = request.data.get("id")
+        school_id = request.data.get("school")
+
+        if not all([standard, division, id, school_id]):
+            return Response(
+                {
+                    "message": "Missing required fields: standard, division, id, and school_id.",
+                    "status": "error",
+                    "data": None
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # ✅ Retrieve student based on standard, division, roll number, and school_id
+        student = get_object_or_404(
+            StudentProfile, 
+            standard=standard, 
+            division=division, 
+            id=id, 
+            school_id=school_id
+        )
+
+        serializer = StudentProfileSerializer(student, context={"request": request})
+
+        # ✅ Combine full name
+        student_full_name = " ".join(filter(None, [
+            student.first_name, 
+            student.middle_name, 
+            student.last_name
+        ]))
+
+        # ✅ Get classroom details
+        classroom = Classroom.objects.filter(
+            standard=standard,
+            division=division,
+            school_id=school_id
+        ).first()
+
+        # ✅ Get class teacher details
+        class_teacher_name = "No Teacher Assigned"
+        if classroom and classroom.class_teacher:
+            class_teacher_name = " ".join(filter(None, [
+                classroom.class_teacher.first_name, 
+                classroom.class_teacher.middel_name, 
+                classroom.class_teacher.last_name
+            ]))
+
+        # ✅ Handle `student_photo` field
+        student_photo_url = None
+        if hasattr(student, "student_photo") and student.student_photo:
+             student_photo_url = request.build_absolute_uri(student.student_photo.url)
+
+
+        # ✅ Construct response
+        response_data = {
+            "id": student.id,
+            "full_name": student_full_name,
+            "standard": student.standard,
+            "division": student.division,
+            "roll_number": student.roll_number,
+            "class_teacher_name": class_teacher_name,
+            "student_photo": student_photo_url,  
+            **serializer.data  
+        }
+
+        return Response(
+            {
+                "message": "Student profile retrieved successfully.",
+                "status": "success",
+                "data": response_data
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+# 🚀 Update Student Profile
+
+# class StudentProfileUpdateView(APIView):
+#     def post(self, request):
+#         student_id = request.data.get("id")
+#         school_id = request.data.get("school")
+
+#         if not student_id or not school_id:
+#             return Response(
+#                 {
+#                     "message": "Missing required fields: student_id and school_id.",
+#                     "status": "error"
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+#         # Retrieve student profile
+#         student = get_object_or_404(StudentProfile, id=student_id, school_id=school_id)
+
+#         # Serialize and update the student profile
+#         serializer = StudentProfileSerializerU(student, data=request.data, partial=True)
+
+#         if serializer.is_valid():
+#             updated_fields = {}  # ✅ Store only updated fields
+
+#             # ✅ Identify changed fields before saving
+#             for field, value in request.data.items():
+#                 if hasattr(student, field) and getattr(student, field) != value:
+#                     updated_fields[field] = value
+
+#             serializer.save()
+
+#             # ✅ Check if standard or division was updated
+#             standard = request.data.get("standard", student.standard)
+#             division = request.data.get("division", student.division)
+
+#             # Fetch classroom based on updated standard & division
+#             classroom = Classroom.objects.filter(
+#                 standard=str(standard),
+#                 division__iexact=division,
+#                 school_id=school_id
+#             ).first()
+
+#             if classroom:
+#                 # ✅ If standard/division is changed, update student profile
+#                 if student.standard != standard or student.division != division:
+#                     student.standard = standard
+#                     student.division = division
+#                     student.classroom_id = classroom.id  # ✅ Update classroom ID
+#                     student.save()
+
+#                     updated_fields["standard"] = standard
+#                     updated_fields["division"] = division
+#                     updated_fields["classroom_id"] = classroom.id  # ✅ Return updated classroom_id
+
+#                 # ✅ Fetch class teacher name
+#                 if classroom.class_teacher:
+#                     class_teacher_name = " ".join(filter(None, [
+#                         classroom.class_teacher.first_name, 
+#                         classroom.class_teacher.middel_name, 
+#                         classroom.class_teacher.last_name
+#                     ]))
+#                     updated_fields["class_teacher_name"] = class_teacher_name
+
+#             return Response(
+#                 {
+#                     "message": "Student profile updated successfully.",
+#                     "status": "success",
+#                     "updated_fields": updated_fields  # ✅ Show only updated fields
+#                 },
+#                 status=status.HTTP_200_OK
+#             )
+
+#         return Response(
+#             {
+#                 "message": "Invalid data.",
+#                 "status": "error",
+#                 "errors": serializer.errors
+#             },
+#             status=status.HTTP_400_BAD_REQUEST
+#         )
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from django.shortcuts import get_object_or_404
+from .models import StudentProfile, Classroom
+from .serializers import StudentProfileSerializerU  # Assuming you have this
+import logging
+
+logger = logging.getLogger(__name__)
+
+# class StudentProfileUpdateView(APIView):
+#     def post(self, request):
+#         try:
+#             student_id = request.data.get("id")
+#             school_id = request.data.get("school")
+
+#             if not student_id or not school_id:
+#                 return Response({
+#                     "message": "Missing required fields: student_id and school_id.",
+#                     "status": "error"
+#                 }, status=status.HTTP_400_BAD_REQUEST)
+
+#             student = get_object_or_404(StudentProfile, id=student_id, school_id=school_id)
+
+#             serializer = StudentProfileSerializerU(student, data=request.data, partial=True)
+
+#             if serializer.is_valid():
+#                 updated_fields = {}
+
+#                 # Detect field updates
+#                 for field, value in serializer.validated_data.items():
+#                     try:
+#                         original_value = getattr(student, field)
+#                         if original_value != value:
+#                             updated_fields[field] = value
+#                     except Exception as e:
+#                         logger.warning(f"Error comparing field {field}: {e}")
+
+#                 serializer.save()
+
+#                 # Handle classroom logic
+#                 standard = request.data.get("standard", student.standard)
+#                 division = request.data.get("division", student.division)
+
+#                 classroom = Classroom.objects.filter(
+#                     standard=str(standard),
+#                     division__iexact=division,
+#                     school_id=school_id
+#                 ).first()
+
+#                 if classroom:
+#                     if student.standard != standard or student.division != division:
+#                         student.standard = standard
+#                         student.division = division
+#                         student.classroom_id = classroom.id
+#                         student.save()
+
+#                         updated_fields["standard"] = standard
+#                         updated_fields["division"] = division
+#                         updated_fields["classroom_id"] = classroom.id
+
+#                     if classroom.class_teacher:
+#                         class_teacher_name = " ".join(filter(None, [
+#                             classroom.class_teacher.first_name,
+#                             classroom.class_teacher.middel_name,
+#                             classroom.class_teacher.last_name
+#                         ]))
+#                         updated_fields["class_teacher_name"] = class_teacher_name
+
+#                 return Response({
+#                     "message": "Student profile updated successfully.",
+#                     "status": "success",
+#                     "updated_fields": updated_fields
+#                 }, status=status.HTTP_200_OK)
+
+#             return Response({
+#                 "message": "Invalid data.",
+#                 "status": "error",
+#                 "errors": serializer.errors
+#             }, status=status.HTTP_400_BAD_REQUEST)
+
+#         except Exception as e:
+#             logger.exception("An error occurred while updating student profile.")
+#             return Response({
+#                 "message": "An unexpected error occurred.",
+#                 "status": "error",
+#                 "details": str(e)
+#             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import StudentProfile
+from .serializers import StudentProfileSerializer
+
+class UpdateStudentProfileAPIView(APIView):
+    def post(self, request):
+        print("data",request.data)
+        student_id = request.data.get('id')
+        school_id=request.data.get("school")
+        standard = request.data.get("standard")
+        division = request.data.get("division")
+        if not student_id:
+            return Response({
+                "success": False,
+                "message": "student_id is required in the request body."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            student = StudentProfile.objects.get(id=student_id)
+        except StudentProfile.DoesNotExist:
+            return Response({
+                "success": False,
+                "message": "StudentProfile not found."
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        classroom = Classroom.objects.filter(standard=standard, division=division, school_id=school_id).first()
+        data = request.data.copy()
+        if classroom:
+            print("class",classroom)
+            data['classroom']=classroom.id
+
+        serializer = StudentProfileSerializer(student, data, partial=True)
+
+        if serializer.is_valid():
+            serializer.save()  # adjust if needed
+            return Response({
+                "success": True,
+                "message": "Student profile updated successfully",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+
+        return Response({
+            "success": False,
+            "errors": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+# # class StudentProfileQR(APIView):
+#     def post(self, request):
+#         # Get roll_number, standard, and division from request
+#         roll_number = request.data.get("roll_number")
+#         standard = request.data.get("standard")
+#         division = request.data.get("division")
+
+#         if not roll_number or not standard or not division:
+#             return Response({"error": "roll_number, standard, and division are required"}, status=status.HTTP_400_BAD_REQUEST)
+
+#         try:
+#             # Fetch student data
+#             student = StudentProfile.objects.get(roll_number=roll_number, standard=standard, division=division)
+            
+#             classroom = classroomDetails.objects.filter(
+#                 class_name=student.class_name, 
+#                 division=student.division, 
+#                 standard=student.standard
+#             ).first()
+
+#             if not classroom:
+#                 return Response({"error": "Classroom details not found for this student"}, status=status.HTTP_404_NOT_FOUND)
+            
+#             # Prepare student data for QR code
+#             student_data = {
+#                 "roll_number": roll_number,
+#                 "name": f"{student.first_name} {student.middle_name} {student.last_name}",
+#                 "class_name": classroom.class_name,
+#                 "division": classroom.division,
+#                 "standard": classroom.standard,
+#             }
+
+#             # Convert student data to string for QR code
+#             qr_data = "\n".join([f"{key}: {value}" for key, value in student_data.items()])
+
+#             # Generate QR code
+#             qr = qrcode.make(qr_data)
+
+#             # Define save path
+#             qr_folder = os.path.join(settings.MEDIA_ROOT, "Student_Profile_QR")
+#             os.makedirs(qr_folder, exist_ok=True)  # Ensure directory exists
+
+#             qr_filename = f"{roll_number}_{student.first_name}_{student.middle_name}_{student.last_name}_QR.png"
+#             qr_path = os.path.join(qr_folder, qr_filename)
+
+#             # Save QR code image
+#             qr.save(qr_path)
+
+#             # Generate URL for QR code
+#             qr_url = f"{settings.MEDIA_URL}Student_Profile_QR/{qr_filename}"
+
+#             return Response({"message": "QR code generated successfully", "qr_code_url": qr_url}, status=status.HTTP_201_CREATED)
+
+#         except StudentProfile.DoesNotExist:
+#             return Response({"error": "Student not found"}, status=status.HTTP_404_NOT_FOUND)
+# import os
+# import qrcode
+# from django.conf import settings
+# from rest_framework.views import APIView
+# from rest_framework.response import Response
+# from rest_framework import status
+# from .models import StudentProfile
+
+
+def generate_student_qr(student_id):
+    try:
+        student = StudentProfile.objects.get(id=student_id)
+
+        if not student.classroom:
+            return None
+
+        classroom = student.classroom
+
+        qr_data = {
+            "student_id": student.id,
+            "roll_number": student.roll_number,
+            "name": f"{student.first_name} {student.middle_name or ''} {student.last_name}".strip(),
+            "division": classroom.division,
+            "standard": classroom.standard,
+        }
+
+        qr_text = "\n".join([f"{key}: {value}" for key, value in qr_data.items()])
+        qr = qrcode.make(qr_text)
+
+        buffer = io.BytesIO()
+        qr.save(buffer, format="PNG")
+        buffer.seek(0)
+
+        file_name = f"qr_code_{student.id}.png"
+        student.qr_code.save(file_name, ContentFile(buffer.getvalue()), save=True)
+
+        return student.qr_code.url if student.qr_code else None
+
+    except StudentProfile.DoesNotExist:
+        return None
+
+
+from django.core.files.base import ContentFile
+class GenerateStudentQRCodeView(APIView):
+    def post(self, request):
+        student_id = request.data.get("student_id")
+
+        if not student_id:
+            return Response({"message": "Student ID is required", "status": "error"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            student = StudentProfile.objects.get(id=student_id)
+
+            # Ensure student has a classroom assigned
+            if not student.classroom:
+                return Response({"message": "Classroom details not found for this student", "status": "error"}, status=status.HTTP_404_NOT_FOUND)
+
+            classroom = student.classroom
+
+            qr_data = {
+                "student_id": student.id,
+                "roll_number": student.roll_number,
+                "name": f"{student.first_name} {student.middle_name or ''} {student.last_name}".strip(),
+                "division": classroom.division,
+                "standard": classroom.standard,
+            }
+
+            qr_text = "\n".join([f"{key}: {value}" for key, value in qr_data.items()])
+            qr = qrcode.make(qr_text)
+
+            buffer = io.BytesIO()
+            qr.save(buffer, format="PNG")
+            buffer.seek(0)
+
+            # Save QR code to the StudentProfile model
+            file_name = f"qr_code_{student.id}.png"
+            student.qr_code.save(file_name, ContentFile(buffer.getvalue()), save=True)
+
+            return Response({"message": "QR code generated and saved successfully", "qr_code_url": student.qr_code.url, "status": "success"}, status=status.HTTP_201_CREATED)
+
+        except StudentProfile.DoesNotExist:
+            return Response({"message": "Student not found", "status": "error"}, status=status.HTTP_404_NOT_FOUND)
+        
+
+
+from barcode.writer import ImageWriter
+
+class GenerateStudentBarcodeView(APIView):
+    def post(self, request):
+        student_id = request.data.get("student_id")
+
+        if not student_id:
+            return Response({"message": "Student ID is required", "status": "error"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            student = StudentProfile.objects.get(id=student_id)
+
+            # Ensure student has a classroom assigned
+            if not student.classroom:
+                return Response({"message": "Classroom details not found for this student", "status": "error"}, status=status.HTTP_404_NOT_FOUND)
+
+            # Generate barcode data (using roll number)
+            barcode_data = student.roll_number  
+
+            # Select barcode format (Code128 supports alphanumeric)
+            barcode_format = barcode.get_barcode_class("code128")
+
+            # Generate barcode
+            barcode_instance = barcode_format(barcode_data, writer=ImageWriter())
+
+            # Save barcode to a buffer
+            buffer = io.BytesIO()
+            barcode_instance.write(buffer)
+            buffer.seek(0)
+
+            return HttpResponse(buffer, content_type="image/png")
+
+        except StudentProfile.DoesNotExist:
+            return Response({"message": "Student not found", "status": "error"}, status=status.HTTP_404_NOT_FOUND)
+
+
+# import matplotlib.pyplot as plt
+# from io import BytesIO
+# from django.http import HttpResponse
+# from rest_framework.views import APIView
+# from rest_framework import status
+# from student_profile.models import StudentProfile
+# from school_profile.models import schoolDetails
+
+# class StudentGenderBarChartView(APIView):
+#     def post(self, request):
+#         school_id = request.data.get("id")  # Fetch school ID from request body
+
+#         if not school_id:
+#             return HttpResponse("School ID is required", status=status.HTTP_400_BAD_REQUEST)
+
+#         try:
+#             school = schoolDetails.objects.get(id=school_id)
+#         except schoolDetails.DoesNotExist:
+#             return HttpResponse("Invalid School ID", status=status.HTTP_404_NOT_FOUND)
+
+#         # Count number of boys and girls
+#         boys_count = StudentProfile.objects.filter(school__id=school_id, gender="Male").count()
+#         girls_count = StudentProfile.objects.filter(school__id=school_id, gender="Female").count()
+
+#         if boys_count == 0 and girls_count == 0:
+#             return HttpResponse("No student data available for this school.", status=status.HTTP_200_OK)
+
+#         # Bar Chart Data
+#         labels = ['Boys', 'Girls']
+#         counts = [boys_count, girls_count]
+#         colors = ['#1E90FF', '#FF69B4']
+
+#         # Create Bar Chart
+#         plt.figure(figsize=(7, 6), dpi=120)
+#         plt.bar(labels, counts, color=colors, width=0.5, edgecolor='black', linewidth=1.5)
+#         plt.xlabel('Gender', fontsize=14, fontweight='bold', color='#333')
+#         plt.ylabel('Number of Students', fontsize=14, fontweight='bold', color='#333')
+#         plt.title(f"Student Gender Distribution - {school.school_name}", fontsize=16, fontweight='bold', color='#444')
+
+#         # Convert plot to HTTP Response
+#         buffer = BytesIO()
+#         plt.savefig(buffer, format="png", bbox_inches="tight", transparent=True)
+#         plt.close()
+#         buffer.seek(0)
+
+#         return HttpResponse(buffer.getvalue(), content_type="image/png")
+
+
+# from rest_framework.views import APIView
+# from rest_framework.response import Response
+# from rest_framework import status
+# from .models import StudentProfile
+from django.db.models import F
+
+class GenerateRollNumberView(APIView):
+    """
+    Generate roll numbers for students based on admin's choice 
+    (surname, mother_first_name, or first_name) and assign them in ascending order.
+    """
+    def post(self, request):
+        standard = request.data.get("standard")
+        division = request.data.get("division")
+        roll_number_type = request.data.get("roll_number_type")
+
+        if not standard or not division or not roll_number_type:
+            return Response(
+                {"error": "Missing required fields: standard, division, roll_number_type"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        valid_types = ["surname", "mother_first_name", "first_name"]
+        if roll_number_type not in valid_types:
+            return Response(
+                {"error": "Invalid roll_number_type. Choose from: surname, mother_first_name, first_name"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Fetch classroom
+        try:
+            classroom = Classroom.objects.get(standard=standard, division=division)
+        except Classroom.DoesNotExist:
+            return Response(
+                {"error": "No classroom found for the specified standard and division."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Fetch students in the given classroom
+        students = StudentProfile.objects.filter(classroom=classroom)
+
+        if not students.exists():
+            return Response(
+                {"error": "No students found for the specified standard and division."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Determine sort key based on admin choice
+        sort_key_map = {
+            "surname": "last_name",
+            "mother_first_name": "mother_full_name",
+            "first_name": "first_name"
+        }
+        sort_key = sort_key_map.get(roll_number_type)
+
+        # Sort students based on selected key
+        students = students.annotate(sort_field=F(sort_key)).order_by("sort_field", "last_name")
+
+        # Assign roll numbers sequentially
+        roll_numbers_assigned = []
+        for index, student in enumerate(students, start=1):
+            new_roll_number = f"{index:03d}"
+            if student.roll_number != new_roll_number:
+                student.roll_number = new_roll_number
+                student.save()
+
+            roll_numbers_assigned.append({"student_id": student.id, "roll_number": student.roll_number})
+
+        return Response(
+            {"message": "Roll numbers generated successfully!", "roll_numbers": roll_numbers_assigned},
+            status=status.HTTP_200_OK
+        )
+    
+# ///////////////////////////////////////////////////////////////////////////////////
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import StudentProfile
+from .serializers import StudentProfileSerializer
+
+class RetrieveAllStudentsView(APIView):
+    """API to retrieve all student profiles."""
+
+    def post(self, request):
+        try:
+            # Fetch all active students
+            school_id = request.data.get('school_id')
+
+            students = StudentProfile.objects.filter(school_id=school_id,is_active=True)
+
+            # Serialize the data
+            serializer = StudentProfileSerializer(students, many=True,context={'request': request})
+
+            return Response({
+                "msg": "Students retrieved successfully.",
+                "status": "success",
+                "data": serializer.data,
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                "msg": "An error occurred while retrieving students.",
+                "status": "error",
+                "error_details": str(e),
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+# //////////////////////////////////////////////////////////////////////////////
+
+from django.views import View
+from django.shortcuts import render, get_object_or_404
+from datetime import date
+from .models import StudentProfile
+
+# class BonafideCertificateView(View):
+#     def get(self, request):
+#         student_id = request.GET.get("id")
+
+#         if not student_id:
+#             return render(request, "error.html", {"message": "Student ID is required."})
+
+#         schoolDetails = get_object_or_404(schoolDetails, flag=True, is_active=True)
+#         student = get_object_or_404(StudentProfile, id=student_id)
+
+#         context = {
+#             "student": student,
+#             "school":schoolDetails,
+#             # "parent_name": student.father_name,
+#             # "roll_number": student.roll_no,
+#             # "year": student.academic_year,
+#             # "course": student.course_name,
+#             # "grade": student.grade,
+#             "academic_year": "2024-2025",
+#             # "institution": "ABC School/College",
+#             "date": date.today().strftime("%d-%m-%Y")
+#         }
+
+#         return render(request, "bonafied.html", context)
+
+
+from django.views import View
+from django.shortcuts import render, get_object_or_404
+from datetime import date
+from .models import StudentProfile  # Adjust model import as needed
+
+# class BonafideCertificateView(View):
+#     def get(self, request):
+#         student_id = request.GET.get("id")
+
+#         if not student_id:
+#             return Response({
+#                 "msg": "student_id is not found.",
+#                 "status": "error"
+#             }, status=status.HTTP_400_BAD_REQUEST)
+        
+#         # Assuming your model is named SchoolDetails (note capitalization)
+#         school = get_object_or_404(schoolDetails, flag=True, is_active=True)
+#         student = get_object_or_404(StudentProfile, id=student_id)
+
+#         context = {
+#             "student": student,
+#             "school": school,
+#             "academic_year": "2024-2025",
+#             "date": date.today().strftime("%d-%m-%Y")
+#         }
+
+#         return render(request, "bonafied.html", context)
+
+
+from django.views import View
+from django.shortcuts import render, get_object_or_404
+from datetime import date
+from rest_framework.response import Response
+from rest_framework import status
+from .models import StudentProfile  # adjust imports as needed
+
+# class BonafideCertificateView(View):
+#     def post(self, request):
+#         try:
+#             # Extract the student id from POST data
+#             student_id = request.POST.get("id")
+#             if not student_id:
+#                 return Response({
+#                     "msg": "student_id is not found.",
+#                     "status": "error"
+#                 }, status=status.HTTP_400_BAD_REQUEST)
+            
+#             # Retrieve the active and flagged school details and the student profile
+#             school = get_object_or_404(schoolDetails, flag=True, is_active=True)
+#             student = get_object_or_404(StudentProfile, id=student_id)
+    
+#             context = {
+#                 "student": student,
+#                 "school": school,
+#                 "academic_year": "2024-2025",
+#                 "date": date.today().strftime("%d-%m-%Y")
+#             }
+    
+#             # Render the bonafied certificate template with the context data
+#             return render( "bonafied.html", context)
+#         except Exception as e:
+#             return Response({
+#                 "msg": "Error generating bonafide certificate.",
+#                 "error": str(e),
+#                 "status": "error"
+#             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from django.http import HttpResponse
+from django.template.loader import render_to_string
+from django.shortcuts import get_object_or_404
+from django.conf import settings
+import os
+from datetime import date, datetime
+
+# Import your models – adjust these imports as needed
+# from .models import StudentProfile, SchoolDetails
+
+# Import WeasyPrint HTML and CSS classes
+from weasyprint import HTML, CSS
+
+# class BonafideCertificateView(APIView):
+#     def post(self, request, *args, **kwargs):
+#         # Get the student id from the POST data
+#         student_id = request.data.get('id')
+#         if not student_id:
+#             return Response({
+#                 'msg': 'Student ID is required.',
+#                 'status': 'error'
+#             }, status=status.HTTP_400_BAD_REQUEST)
+
+#         try:
+#             # Retrieve the active school details and the student object
+#             # school = get_object_or_404(schoolDetails, flag=True, is_active=True)
+#             # school = schoolDetails.objects.filter(id=1,flag=True, is_active=True)
+#             student = get_object_or_404(StudentProfile, id=student_id)
+#             school = schoolDetails.objects.filter(id=student.school_id,flag=True, is_active=True)
+#             # Prepare the context data for the bonafide certificate.
+#             context = {
+#                 "student": student,
+#                 "schoolDetails": school,
+#                 # You can use student.academic_year if available, else hardcode or compute the academic year.
+#                 "academic_year": getattr(student, 'academic_year', "2024-2025"),
+#                 "date": date.today().strftime("%d-%m-%Y")
+#             }
+
+#             # Render the certificate HTML using your template
+#             html_string = render_to_string('bonafied.html', context)
+
+#             # Optionally, load a custom font (change path as needed) and define CSS for styling.
+#             # For example, to use a Mangal font stored in static/fonts/mangal.ttf:
+#             font_path = os.path.join(settings.BASE_DIR, 'static', 'fonts', 'mangal.ttf')
+#             css_string = f"""
+#                 @font-face {{
+#                     font-family: 'Mangal';
+#                     src: url('file://{font_path}');
+#                 }}
+#                 body {{
+#                     font-family: 'Mangal', sans-serif;
+#                     font-size: 12px;
+#                 }}
+#                 h2 {{
+#                     text-align: center;
+#                     text-decoration: underline;
+#                 }}
+#                 .certificate-content {{
+#                     margin: 20px;
+#                     line-height: 1.5;
+#                 }}
+#                 .footer {{
+#                     margin-top: 40px;
+#                     display: flex;
+#                     justify-content: space-between;
+#                     font-size: 14px;
+#                 }}
+#             """
+#             css = CSS(string=css_string)
+
+#             # Generate PDF using WeasyPrint
+#             pdf = HTML(string=html_string).write_pdf(stylesheets=[css])
+
+#             # Return the PDF as an inline response
+#             response = HttpResponse(pdf, content_type='application/pdf')
+#             response['Content-Disposition'] = f'inline; filename=bonafide_certificate_{student_id}.pdf'
+#             return response
+
+#         except Exception as e:
+#             return Response({
+#                 'msg': 'Error generating bonafide certificate.',
+#                 'error': str(e),
+#                 'status': 'error'
+#             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+from .models import BonafideEntry  # Import your model at the top
+from datetime import date
+
+class BonafideCertificateView(APIView):
+    def post(self, request, *args, **kwargs):
+        student_id = request.data.get('id')
+        reason = request.data.get('reason')  # Add this to capture reason from POST data
+
+        if not student_id:
+            return Response({
+                'msg': 'Student ID is required.',
+                'status': 'error'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        if not reason:
+            return Response({
+                'msg': 'Reason for bonafide certificate is required.',
+                'status': 'error'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            student = get_object_or_404(StudentProfile, id=student_id)
+            school = get_object_or_404(schoolDetails, id=student.school_id, flag=True, is_active=True)
+            trust = Trust.objects.filter(is_active=True).first()  # You can filter based on any other condition if needed
+            if not trust:
+                return Response({"msg": "No active trust found."}, status=status.HTTP_404_NOT_FOUND)
+            print("school",school.school_name)
+            academic_year = AcademicYear.objects.filter(is_active=True).first()  # You can filter based on any other condition if needed
+            # ✅ Create a BonafideEntry record
+            BonafideEntry.objects.create(
+                student=student,
+                school=school,
+                reason=reason,
+                date_taken=date.today()
+            )
+
+            # Prepare context for certificate rendering
+            context = {
+                "student": student,
+                "school": school,
+                "trust": trust,  
+                "academic_year": academic_year,
+                "reason":reason,
+                # "academic_year": getattr(student, 'academic_year', "2024-2025"),
+                "date": date.today().strftime("%d-%m-%Y")
+            }
+
+            html_string = render_to_string('bonafied.html', context)
+
+            # Load font and CSS for PDF rendering
+            font_path = os.path.join(settings.BASE_DIR, 'static', 'fonts', 'mangal.ttf')
+            css_string = f"""
+                @font-face {{
+                    font-family: 'Mangal';
+                    src: url('file://{font_path}');
+                }}
+                body {{
+                    font-family: 'Mangal', sans-serif;
+                    font-size: 12px;
+                }}
+                h2 {{
+                    text-align: center;
+                    text-decoration: underline;
+                }}
+                .certificate-content {{
+                    margin: 20px;
+                    line-height: 1.5;
+                }}
+                .footer {{
+                    margin-top: 40px;
+                    display: flex;
+                    justify-content: space-between;
+                    font-size: 14px;
+                }}
+            """
+            css = CSS(string=css_string)
+
+            # Generate and return PDF
+            pdf = HTML(string=html_string).write_pdf(stylesheets=[css])
+            response = HttpResponse(pdf, content_type='application/pdf')
+            response['Content-Disposition'] = f'inline; filename=bonafide_certificate_{student_id}.pdf'
+            return response
+
+        except Exception as e:
+            return Response({
+                'msg': 'Error generating bonafide certificate.',
+                'error': str(e),
+                'status': 'error'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+# /////////////////////////////////////////////////////////////////////////
+
+
+class StudentsByGenderAPIView(APIView):
+    """
+    POST API to retrieve all students categorized by gender.
+    POST body can be empty. It returns Male, Female, and Other students separately.
+    """
+
+    def post(self, request):
+        try:
+            males = StudentProfile.objects.filter(gender='Male')
+            females = StudentProfile.objects.filter(gender='Female')
+            others = StudentProfile.objects.filter(gender='Other')
+
+            male_serializer = StudentProfileSerializer(males, many=True)
+            female_serializer = StudentProfileSerializer(females, many=True)
+            other_serializer = StudentProfileSerializer(others, many=True)
+
+            return Response({
+                "status": "success",
+                "message": "Students categorized by gender retrieved successfully.",
+                "data": {
+                    "Male": male_serializer.data,
+                    "Female": female_serializer.data,
+                    "Other": other_serializer.data,
+                }
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                "status": "error",
+                "message": "An error occurred while retrieving students.",
+                "error": str(e),
+                "data": {}
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+class StudentByStandardDivisionAPIView(APIView):
+    def post(self, request):
+        standard = request.data.get("standard")
+        division = request.data.get("division")
+        school_id = request.data.get("school")
+        print("data",request.data)
+        if not standard or not division:
+            return Response({
+                "error": "Both 'standard' and 'division' fields are required."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        students = StudentProfile.objects.filter(
+            standard=standard, division=division,school_id=school_id, is_active=True
+        )
+
+        serializer = StudentProfileSerializer(students, many=True)
+        return Response({
+                "status": "success",
+                "message": "Students categorized by division and standard retrieved successfully.",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+    
+    
+   
+
+
+# //////////////////////////////////////////////////////////
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from django.template.loader import render_to_string
+from django.http import HttpResponse
+from weasyprint import HTML, CSS
+from django.conf import settings
+import os
+from datetime import date
+from django.shortcuts import get_object_or_404
+
+class TransferCertificateView(APIView):
+    def post(self, request, *args, **kwargs):
+        student_id = request.data.get('id')
+        if not student_id:
+            return Response({
+                'msg': 'Student ID is required.',
+                'status': 'error'
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+           
+            student = get_object_or_404(StudentProfile, id=student_id)
+            school = get_object_or_404(schoolDetails, id=student.school_id)
+#    school.contact  school.email
+            # print("school",school.contact ,school.email)
+            trust = Trust.objects.get(id=school.trust_id,is_active=True)
+            if not trust:
+                return Response({"msg": "No active trust found."}, status=status.HTTP_404_NOT_FOUND)
+
+            print("trust",trust.id)
+            context = {
+                "student": student,
+                "schoolDetails": school,
+                "date": date.today().strftime("%d-%m-%Y"),
+                "trust":trust
+            }
+
+            html_string = render_to_string('transfer_certificate.html', context)
+
+            font_path = os.path.join(settings.BASE_DIR, 'static', 'fonts', 'mangal.ttf')
+            css_string = f"""
+                @font-face {{
+                    font-family: 'Mangal';
+                    src: url('file://{font_path}');
+                }}
+                body {{
+                    font-family: 'Mangal', sans-serif;
+                    font-size: 12px;
+                }}
+            """
+            css = CSS(string=css_string)
+
+            pdf = HTML(string=html_string).write_pdf(stylesheets=[css])
+            response = HttpResponse(pdf, content_type='application/pdf')
+            response['Content-Disposition'] = f'inline; filename=transfer_certificate_{student_id}.pdf'
+            return response
+
+        except Exception as e:
+            return Response({
+                'msg': 'Error generating transfer certificate.',
+                'error': str(e),
+                'status': 'error'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+
+class StudentFilterView(APIView): 
+    def post(self, request, *args, **kwargs):
+        try:
+            # Extract filters from the request body
+            filters = request.data.get("filters", {})
+            print("Applied Filters:", filters)
+            
+
+            if not isinstance(filters, dict):
+                raise ValidationError("Filters must be a dictionary.")
+
+            # Apply dynamic filters
+            queryset = apply_filters(StudentProfile, filters)
+            print("Result Count:", queryset.count())
+
+            # Serialize the filtered data
+            serializer = StudentProfileSerializerU(queryset, many=True)
+            return Response({"success": True, "data": serializer.data}, status=200)
+
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=400)
+
+
+
+
+from student_profile.models import FormerStudentBonafide
+# class FormerStudentBonafideCreateView(APIView):
+#     def post(self, request, *args, **kwargs):
+#         data = request.data
+
+#         # Validation
+#         required_fields = ['first_name', 'last_name', 'date_of_birth', 'last_standard', 'academic_year', 'reason', 'register_number']
+
+#         for field in required_fields:
+#             if not data.get(field):
+#                 return Response({'msg': f'{field} is required.', 'status': 'error'}, status=status.HTTP_400_BAD_REQUEST)
+
+#         # Save to DB if needed (optional)
+#         former_student = FormerStudentBonafide.objects.create(
+#             first_name = data['first_name'],
+#             middle_name = data.get('middle_name', ''),
+#             last_name = data['last_name'],
+#             register_number = data['register_number'],
+#             date_of_birth = data['date_of_birth'],
+#             last_standard = data['last_standard'],
+#             academic_year = data['academic_year'],
+#             cast = data.get('cast', ''),
+#             reason = data['reason']
+#         )
+#         school = schoolDetails.objects.filter(flag=True, is_active=True).first()
+#         if not school:
+#             return Response({"msg": "No active school found."}, status=status.HTTP_404_NOT_FOUND)
+        
+#         trust = Trust.objects.filter(is_active=True).first()  # You can filter based on any other condition if needed
+#         if not trust:
+#             return Response({"msg": "No active trust found."}, status=status.HTTP_404_NOT_FOUND)
+
+
+#         # Context for PDF
+#         context = {
+#         "former_student": former_student,
+#         "school": school,
+#         "trust": trust,
+#         "date": date.today().strftime("%d-%m-%Y"),   # <-- Date yaha se bhejna zaroori tha
+#     }
+
+#         html_string = render_to_string('former_bonafide.html', context)
+
+#         font_path = os.path.join(settings.BASE_DIR, 'static', 'fonts', 'mangal.ttf')
+#         css_string = f"""
+#         @font-face {{
+#           font-family: 'Mangal';
+#           src: url('file://{font_path}');
+#         }}
+#         body {{
+#           font-family: 'Mangal', sans-serif;
+#           font-size: 12px;
+#         }}
+#         """
+#         full_html = f"<style>{css_string}</style>{html_string}"
+
+#         result = io.BytesIO()
+#         pisa_status = pisa.pisaDocument(src=full_html, dest=result,
+#                                         link_callback=lambda uri, rel: uri)
+
+#         if pisa_status.err:
+#             return Response({
+#                 'msg': 'Error generating PDF.',
+#                 'status': 'error',
+#                 'error': str(pisa_status.err)
+#             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+#         pdf = result.getvalue()
+#         response = HttpResponse(pdf, content_type='application/pdf')
+#         filename = f"former_bonafide_{former_student.id}.pdf"
+#         response['Content-Disposition'] = f'inline; filename="{filename}"'
+#         return response
+
+from weasyprint import HTML, CSS
+from django.http import HttpResponse
+from django.template.loader import render_to_string
+import os
+from datetime import date
+from django.conf import settings
+from .serializers import BonafiedSerializer,FormerStudentBonafideSerializer
+class FormerStudentBonafideCreateView(APIView):
+    def post(self, request, *args, **kwargs):
+        school_id = request.data.get('school')
+        data = request.data
+
+
+        print("data ",request.data)
+
+        school = schoolDetails.objects.filter(id=school_id,flag=True, is_active=True).first()
+
+        required_fields = ['first_name','school', 'last_name', 'date_of_birth', 'last_standard', 'academic_year','division', 'reason', 'register_number']
+        for field in required_fields:
+            if not data.get(field):
+                return Response({'msg': f'{field} is required.', 'status': 'error'}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Save to DB
+        former_student = FormerStudentBonafide.objects.create(
+            first_name=data['first_name'],
+            school=school,
+            middle_name=data.get('middle_name', ''),
+            last_name=data['last_name'],
+            register_number=data['register_number'],
+            date_of_birth=data['date_of_birth'],
+            last_standard=data['last_standard'],
+            academic_year=data['academic_year'],
+            cast=data.get('cast', ''),
+            reason=data['reason'],
+            division=data['division'],
+        )
+
+        school = schoolDetails.objects.filter(flag=True, is_active=True).first()
+        if not school:
+            return Response({"msg": "No active school found."}, status=status.HTTP_404_NOT_FOUND)
+
+        trust = Trust.objects.filter(id=school.trust_id,is_active=True)
+        if not trust:
+            return Response({"msg": "No active trust found."}, status=status.HTTP_404_NOT_FOUND)
+
+        # Render context
+        context = {
+            "former_student": former_student,
+            "school": school,
+            "trust": trust,
+            "date": date.today().strftime("%d-%m-%Y"),
+        }
+
+        html_string = render_to_string('former_bonafide.html', context)
+
+        # Prepare fonts and styles
+        font_path = os.path.join(settings.BASE_DIR, 'static', 'fonts', 'mangal.ttf')
+        css = CSS(string=f"""
+            @font-face {{
+                font-family: 'Mangal';
+                src: url('file://{font_path}');
+            }}
+            body {{
+                font-family: 'Mangal', sans-serif;
+                font-size: 12px;
+            }}
+        """)
+
+        # Generate PDF
+        pdf_file = HTML(string=html_string).write_pdf(stylesheets=[css])
+
+        response = HttpResponse(pdf_file, content_type='application/pdf')
+        filename = f"former_bonafide_{former_student.id}.pdf"
+        response['Content-Disposition'] = f'inline; filename="{filename}"'
+        return response
+
+
+class FormerStdBonafideFilterView(APIView): 
+    def post(self, request, *args, **kwargs):
+        try:
+            # Extract filters from the request body
+            filters = request.data.get("filters", {})
+           
+            if not isinstance(filters, dict):
+                raise ValidationError("Filters must be a dictionary.")
+
+            # Apply dynamic filters
+            queryset = apply_filters(FormerStudentBonafide, filters)
+            
+
+            # Serialize the filtered data
+            serializer = FormerStudentBonafideSerializer(queryset, many=True)
+            return Response({"success": True, "data": serializer.data}, status=200)
+
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=400)
+
+
+
+class BonafideEntryFilterView(APIView): 
+    def post(self, request, *args, **kwargs):
+        try:
+            # Extract filters from the request body
+            filters = request.data.get("filters", {})
+           
+
+            if not isinstance(filters, dict):
+                raise ValidationError("Filters must be a dictionary.")
+
+            # Apply dynamic filters
+            queryset = apply_filters(BonafideEntry, filters)
+            
+
+            # Serialize the filtered data
+            serializer = BonafiedSerializer(queryset, many=True)
+            return Response({"success": True, "data": serializer.data}, status=200)
+
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=400)
+
+
+
+
+class ExamTimetableFilterView(APIView): 
+    def post(self, request, *args, **kwargs):
+        try:
+            # Extract filters from the request body
+            filters = request.data.get("filters", {})
+           
+
+            if not isinstance(filters, dict):
+                raise ValidationError("Filters must be a dictionary.")
+
+            # Apply dynamic filters
+            queryset = apply_filters(FormerStudentBonafide, filters)
+            
+
+            # Serialize the filtered data
+            serializer = FormerStudentBonafideSerializer(queryset, many=True)
+            return Response({"success": True, "data": serializer.data}, status=200)
+
+        except Exception as e:
+            return Response({"success": False, "error": str(e)}, status=400)
+
+# ///////////////////////////////////////////////////////
+
+
+from django.db.models import Case, When, Value, IntegerField
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework import status
+from .models import StudentProfile
+
+class AssignRollNumberView(APIView):
+    def post(self, request):
+        division = request.data.get('division')
+        standard=request.data.get('standard')
+        school_id = request.data.get('school_id')
+
+        
+        if not standard and division:
+            return Response({"error": "division and standard ID are required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Gender priority: Female -> Male -> Other
+        gender_priority = Case(
+            When(gender='Female', then=Value(0)),
+            When(gender='Male', then=Value(1)),
+            default=Value(2),
+            output_field=IntegerField(),
+        )
+
+        # Custom caste priority: SC -> ST -> OBC -> General -> Other
+        caste_priority = Case(
+            When(caste='SC', then=Value(0)),
+            When(caste='ST', then=Value(1)),
+            When(caste='OBC', then=Value(2)),
+            When(caste='General', then=Value(3)),
+            default=Value(4),   # anything else
+            output_field=IntegerField()
+        )
+
+        # Fetch students of the given classroom, active ones
+        students = StudentProfile.objects.filter(
+            standard=standard,
+            division=division,
+            school_id=school_id,
+            is_active=True
+        ).annotate(
+            gender_priority=gender_priority,
+            caste_priority=caste_priority
+        ).order_by(
+            'gender_priority',   # Female → Male
+            'caste_priority',    # SC → ST → OBC → General → Others
+            'last_name',         # then by last name
+            'first_name'         # and then by first name
+        )
+
+        assigned_students = []
+        roll_number_counter = 1
+        # students = StudentProfile.objects.filter(
+        #     standard=standard,
+        #     division=division,
+        #     school_id=school_id,
+        #     is_active=True
+        # )
+        for student in students:
+            print("students",student.first_name)
+            # Roll number format with leading zeros (e.g., 001, 002, etc.)
+            roll_number = str(roll_number_counter).zfill(3)
+            student.roll_number = roll_number
+            student.save()
+
+            assigned_students.append({
+                "student_id": student.id,
+                "student_name": f"{student.first_name} {student.last_name}",
+                "roll_number": roll_number
+            })
+
+            roll_number_counter += 1
+
+        return Response({
+            "message": "Roll numbers assigned successfully.",
+            "students": assigned_students
+        }, status=status.HTTP_200_OK)
+
+
+
+
+
+# ////////////////////////////////////////////////////////
+
+
+from django.http import JsonResponse
+from django.db.models import Case, When, Value, IntegerField
+from .models import StudentProfile
+
+def assign_roll_numbers(request):
+    division = request.data.get('division')
+    standard=request.data.get('standard')
+    school_id = request.data.get('school_id')
+
+    if not standard or division:
+            return Response({"error": "division and standard ID are required."}, status=status.HTTP_400_BAD_REQUEST)
+
+
+    # Gender priority: Female -> Male -> Other
+    gender_priority = Case(
+        When(gender='Female', then=Value(0)),
+        When(gender='Male', then=Value(1)),
+        default=Value(2),
+        output_field=IntegerField(),
+    )
+
+    # Caste priority: SC -> ST -> OBC -> General -> Other
+    caste_priority = Case(
+        When(caste='SC', then=Value(0)),
+        When(caste='ST', then=Value(1)),
+        When(caste='OBC', then=Value(2)),
+        When(caste='General', then=Value(3)),
+        default=Value(4),
+        output_field=IntegerField()
+    )
+
+    students = StudentProfile.objects.filter(
+        standard=standard,
+        division=division,
+        school_id=school_id,
+        is_active=True
+    ).annotate(
+        gender_priority=gender_priority,
+        caste_priority=caste_priority
+    ).order_by(
+        'gender_priority',
+        'caste_priority',
+        'last_name',
+        'first_name'
+    )
+
+    assigned_students = []
+    roll_number_counter = 1
+
+    for student in students:
+        roll_number = str(roll_number_counter).zfill(3)
+        student.roll_number = roll_number
+        student.save()
+
+        assigned_students.append({
+            "student_id": student.id,
+            "student_name": f"{student.first_name} {student.last_name}",
+            "roll_number": roll_number
+        })
+
+        roll_number_counter += 1
+
+    return JsonResponse({
+        "message": "Roll numbers assigned successfully.",
+        "students": assigned_students
+    }, status=200)
+
+
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+# from .models import teacherProfile
+# from .serializers import TeacherProfileSerializer
+
+class GetAllSchoolDataView(APIView):
+    def post(self, request):
+        school_id = request.data.get('school_id')
+        if not school_id:
+            return Response({
+                "success": False,
+                "message": "school_id is required"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        teachers = teacherProfile.objects.filter(school_id=school_id,is_active=True)
+        total_teachers=len(teachers)
+        staff_serializer = TeacherProfileSerializer(teachers, many=True)
+        student = StudentProfile.objects.filter(school_id=school_id,is_active=True)
+        total_student=len(student)
+        student_serializer = StudentProfileSerializer(student, many=True)
+
+        boys = StudentProfile.objects.filter(school_id=school_id,is_active=True,gender='Male')
+        total_Malestudent=len(boys)
+
+        girls = StudentProfile.objects.filter(school_id=school_id,is_active=True,gender='Female')
+        total_girlsstudent=len(girls)
+       
+        return Response({
+            "success": True,
+            # "teachers": staff_serializer.data,
+            # "students": student_serializer.data,
+            "total_staff":total_teachers,
+            "total_student":total_student,
+            "total_boysstudent":total_Malestudent,
+            "total_girlsstudent":total_girlsstudent
+        }, status=status.HTTP_200_OK)
+
+
+
+# ////////////////////////////////////////////////////////////////////////////////
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from django.shortcuts import get_object_or_404
+
+from .models import FoodLog, schoolDetails
+from .serializers import FoodLogSerializer
+
+
+# class FoodLogCreateView(APIView):
+#     def post(self, request):
+#         school_id = request.data.get('school')
+#         student_ids = request.data.get('students', [])
+
+#         # Validate school
+#         school = get_object_or_404(schoolDetails, id=school_id)
+
+#         # Optional: validate students if needed
+#         if not isinstance(student_ids, list):
+#             return Response({"error": "students must be a list of IDs."}, status=status.HTTP_400_BAD_REQUEST)
+
+#         serializer = FoodLogSerializer(data=request.data)
+#         if serializer.is_valid():
+#             food_log = serializer.save()
+#             # Set many-to-many relation explicitly
+#             food_log.students.set(student_ids)
+#             return Response(FoodLogSerializer(food_log).data, status=status.HTTP_201_CREATED)
+
+#         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+class FoodLogCreateView(APIView):
+    def post(self, request):
+        school_id = request.data.get('school')
+        student_ids = request.data.get('students', [])
+
+        # Validate school
+        school = get_object_or_404(schoolDetails, id=school_id)
+
+        if not isinstance(student_ids, list):
+            return Response({"error": "students must be a list of IDs."}, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer = FoodLogSerializer(data=request.data)
+        if serializer.is_valid():
+            food_log = serializer.save()
+            food_log.students.set(student_ids)
+
+            # --- Send Push Notifications ---
+            student_ids = [s['id'] if isinstance(s, dict) else s for s in student_ids]
+            devices = FCMDevice.objects.filter(student_user_id__in=student_ids)
+            device_map = {device.student_user_id: device.token for device in devices}
+            # device_map = {device.student_user_id: device.token for device in devices}
+
+
+            for s_id in student_ids:
+                token = device_map.get(s_id)
+                if token:
+                    send_push_notification(
+                        token,
+                        title = "नमस्कार पालकांनो ",
+                        body = f"{food_log.date}: आपल्या मुलाने आज पोषण आहार घेतला आहे"
+
+                    )
+                else:
+                    print(f"No FCM token found for student ID {s_id}")
+
+            return Response(FoodLogSerializer(food_log).data, status=status.HTTP_201_CREATED)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+# /////////////////////////////////////////////////////////////////////////////////////////
+
+
+class FoodLogUpdateView(APIView):
+    def post(self, request):
+        school_id = request.data.get('school')
+        foodlog_id = request.data.get('id')
+        student_ids = request.data.get('students', [])
+
+        school = get_object_or_404(schoolDetails, id=school_id)
+        food_log = get_object_or_404(FoodLog, id=foodlog_id, school=school)
+
+        serializer = FoodLogSerializer(food_log, data=request.data, partial=True)
+        if serializer.is_valid():
+            updated_food_log = serializer.save()
+            if isinstance(student_ids, list):
+                updated_food_log.students.set(student_ids)
+
+            student_ids = [s['id'] if isinstance(s, dict) else s for s in student_ids]
+            devices = FCMDevice.objects.filter(student_user_id__in=student_ids)
+            device_map = {device.student_user_id: device.token for device in devices}
+            # device_map = {device.student_user_id: device.token for device in devices}
+
+
+            for s_id in student_ids:
+                token = device_map.get(s_id)
+                if token:
+                    send_push_notification(
+                        token,
+                        title = "नमस्कार पालकांनो ",
+                        body = f"{food_log.date}: आपल्या मुलाने/मुलीने आज पोषण आहार घेतला आहे"
+
+                    )
+                else:
+                    print(f"No FCM token found for student ID {s_id}")
+
+    
+            return Response(FoodLogSerializer(updated_food_log).data)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class FoodLogRetrieveOneView(APIView):
+    def post(self, request):
+        school_id = request.data.get('school')
+        foodlog_id = request.data.get('id')
+
+        school = get_object_or_404(schoolDetails, id=school_id)
+        food_log = get_object_or_404(FoodLog, id=foodlog_id, school=school)
+
+        serializer = FoodLogSerializer(food_log)
+        return Response(serializer.data)
+
+
+class FoodLogRetrieveAllView(APIView):
+    def post(self, request):
+        school_id = request.data.get('school')
+        school = get_object_or_404(schoolDetails, id=school_id)
+
+        logs = FoodLog.objects.filter(school=school)
+        serializer = FoodLogSerializer(logs, many=True)
+        return Response(serializer.data)
+

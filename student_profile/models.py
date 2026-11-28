@@ -1,0 +1,224 @@
+from django.db import models
+from django.conf import settings
+from django.core.validators import RegexValidator, EmailValidator
+from school_classroom.models import Classroom
+from student_addmission.models import Admission
+from school_profile.models import schoolDetails
+from school_profile.models import schoolDetails,AdminProfile
+from bus.models import Bus
+
+class StudentProfile(models.Model):
+    classroom = models.ForeignKey(Classroom, on_delete=models.SET_NULL, null=True, blank=True, related_name="students")
+    school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, related_name="students")
+    bus = models.ForeignKey(Bus, on_delete=models.CASCADE, related_name="students_bus",null=True, blank=True)
+    ROLE_CHOICES = [
+        ('Student', 'Student')
+    ]
+    admission_form = models.OneToOneField(
+        Admission, on_delete=models.CASCADE, blank=True,null=True ,related_name="student_profile"
+    )
+    first_name = models.CharField(max_length=100, blank=False, default="")
+    middle_name = models.CharField(max_length=100, blank=True, default="")
+    last_name = models.CharField(max_length=100, blank=False, default="")
+    date_of_birth = models.DateField( blank=True,null=True)
+    gender = models.CharField(
+        max_length=10,
+        choices=[("Male", "Male"), ("Female", "Female"), ("Other", "Other")],
+        default=""
+        ,
+    )
+    birth_place = models.CharField(max_length=100, blank=True, default="")
+    blood_group = models.CharField(max_length=5, blank=True, default="")
+    religion = models.CharField(max_length=50, blank=True, default="")
+    caste = models.CharField(max_length=50, blank=True, default="")
+    category = models.CharField(max_length=50, blank=True, default="")
+    aadhar_card_number = models.CharField(
+        max_length=12,
+        unique=True,
+        blank=False,
+        default="",
+        validators=[
+            RegexValidator(regex=r"^\d{12}$", message="Aadhar number must be exactly 12 digits.")
+        ],
+    )
+    birth_certificate = models.FileField(
+        upload_to="admission/birth_certificates/", blank=True, null=True
+    )
+    student_photo = models.ImageField(
+        upload_to="admission/student_photos/", blank=True, null=True
+    )
+    parent_full_name = models.CharField(max_length=255, blank=False, default="")
+    parent_aadhar= models.CharField(max_length=255, blank=True,null=True)
+    guardian_full_name = models.CharField(max_length=255, blank=True,null=True , default="")
+    parent_mobile = models.CharField(
+        max_length=10,
+        blank=False,
+        default="",
+        validators=[
+            RegexValidator(regex=r"^\d{10}$", message="Mobile number must be exactly 10 digits.")
+        ],
+    )
+    guardian_mobile = models.CharField(
+        max_length=10,
+        blank=True,
+        null=True ,
+        default="",
+        validators=[
+            RegexValidator(regex=r"^\d{10}$", message="Mobile number must be exactly 10 digits.")
+        ],
+    )
+    rte_number = models.CharField(max_length=100,blank=True, null=True, default="")
+    parent_occupation = models.CharField(max_length=100, blank=True, default="")
+    guardian_occupation = models.CharField(max_length=100, blank=True,null=True,default="")
+    parent_education = models.CharField(max_length=100, blank=True, null=True, default="")
+    guardian_education = models.CharField(max_length=100, blank=True,null=True , default="")
+    mother_full_name = models.CharField(max_length=255, blank=False, default="")
+    mother_occupation = models.CharField(max_length=100, blank=True, default="")
+    annual_income = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
+    guardian_relation = models.CharField(max_length=100, blank=True, null=True,default="")
+    parent_address = models.TextField(blank=False, default="")
+    guardian_address = models.TextField(blank=True,null=True, default="")
+    state = models.CharField(max_length=100, blank=True, default="")
+    pin_code = models.CharField(
+        max_length=6,
+        blank=False,
+        default="",
+        validators=[
+            RegexValidator(regex=r"^\d{6}$", message="Pin code must be exactly 6 digits.")
+        ],
+    )
+    saral_id = models.CharField(
+        max_length=13,
+        blank=True,
+        default="",
+        validators=[
+            RegexValidator(regex=r"^\d{13}$", message="Saral ID must be exactly 13 digits.")
+        ],
+    )
+    disability = models.CharField(
+        max_length=3, choices=[("Yes", "Yes"), ("No", "No")], default="No"
+    )
+    type_of_disability = models.CharField(max_length=255, blank=True,  null=True ,default="")
+    medical_certificate = models.FileField(
+        upload_to="admission/medical_certificates/", blank=True, null=True
+    )
+    sports_cultural_activities = models.TextField(blank=True, default="")
+    parent_email = models.EmailField(validators=[EmailValidator()], blank=False, default="")
+    nationality = models.CharField(max_length=50, blank=True, default="")
+    mother_tongue = models.CharField(max_length=50, blank=True, default="")
+    division = models.CharField(max_length=50, blank=False, default="")
+    standard = models.CharField(max_length=50, blank=False, default="")
+    qr_code = models.ImageField(upload_to="Student_Profile_QR/", blank=True, null=True)
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, blank=False, default="Student")
+    # Login account (username/password) lives on accounts.User.
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+        related_name='student_profile',
+    )
+    roll_number = models.CharField(max_length=10, blank=False, default="")
+
+
+    academic_year = models.CharField(max_length=20, blank=True, default="")
+    admission_date = models.DateField(blank=True, null=True)
+    last_school_name = models.CharField(max_length=255, blank=True, default="")
+    last_standard = models.CharField(max_length=50, blank=True, default="")
+    u_dise = models.CharField(max_length=50, blank=True, default="")
+    student_id_no = models.CharField(max_length=50, blank=True, default="")
+    u_id_no = models.CharField(max_length=50, blank=True, default="")
+    study_status = models.CharField(max_length=100, blank=True, default="")  # STUDY
+    behaviour = models.TextField(blank=True, default="")
+    school_left_date = models.DateField(blank=True, null=True)  # sch_left_day
+    reason_left_school = models.TextField(blank=True, default="")
+    tc_issue_date = models.DateField(blank=True, null=True)  # date_of_TC_issue
+    register_no = models.CharField(max_length=50, unique=True, blank=True,null=True)
+    appar_id=models.CharField(max_length=50, unique=True, blank=True,null=True)
+    PEN_no=models.CharField(max_length=50, unique=True, blank=True,null=True)
+    
+    created_by = models.ForeignKey(
+        AdminProfile, on_delete=models.SET_DEFAULT, related_name='student_created_by', default=1)
+    created_at = models.DateTimeField(auto_now_add=True,null=True, blank=True,)
+    updated_by = models.ForeignKey(
+        AdminProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='student_updated_by')
+    updated_at = models.DateTimeField(auto_now=True,null=True, blank=True,)
+    is_active = models.BooleanField(default=True)
+    flag = models.BooleanField(default=True)
+       
+    
+    def __str__(self):
+        return f"{self.first_name} {self.last_name} ({self.standard} - {self.division})"
+
+    @property
+    def username(self):
+        """Login username now lives on accounts.User (read-only here)."""
+        return self.user.username if self.user_id else None
+
+    def generate_roll_number(self, roll_number_type):
+        """
+        Generate roll number dynamically based on the given type.
+        """
+        if roll_number_type == "surname":
+            return self.last_name[0].upper() + str(self.id).zfill(4)
+        elif roll_number_type == "mother_first_name":
+            return self.mother_full_name[0].upper() + str(self.id).zfill(4)
+        elif roll_number_type == "student_first_name":
+            return self.first_name[0].upper() + str(self.id).zfill(4)
+        return str(self.id).zfill(4)
+    
+
+
+    # //////////////////////////////////////////////////////////////////////////////
+
+
+from django.db import models
+
+
+# ///////////////////////////////////////////////////////////////////////////////////
+class BonafideEntry(models.Model):
+    school=models.ForeignKey(schoolDetails, on_delete=models.CASCADE)
+    student = models.ForeignKey(StudentProfile, on_delete=models.CASCADE)
+    reason = models.TextField()
+    date_taken = models.DateField()
+
+    def __str__(self):
+        return f"{self.student_name} - {self.date_taken}"
+
+# /////////////////////////////////////////////////////////////////////////////////
+
+class FormerStudentBonafide(models.Model):
+    school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE)
+    first_name = models.CharField(max_length=100)
+    middle_name = models.CharField(max_length=100, blank=True, null=True)
+    last_name = models.CharField(max_length=100)
+    register_number = models.CharField(max_length=50, null=True, blank=True)
+    date_of_birth = models.DateField()
+    last_standard = models.CharField(max_length=20)
+    division=models.CharField(max_length=20,null=True)
+    academic_year = models.CharField(max_length=20)  # Example: "2022-2023"
+    reason = models.TextField()
+    cast = models.CharField(max_length=20,null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+class Meta:
+        db_table = 'former_details'
+        verbose_name = 'former_details'
+        verbose_name_plural = 'former_details'
+
+def __str__(self):
+        return f"{self.first_name} {self.last_name}"
+
+
+
+
+# ///////////////////////////////////////////////////////////////////////////
+
+from django.db import models
+from django.utils import timezone
+
+class FoodLog(models.Model):
+    school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, related_name="foodlogs")
+    students = models.ManyToManyField(StudentProfile, related_name='food_logs')  # Changed here
+    date = models.DateField(default=timezone.now)
+
+    def __str__(self):
+        return f"{self.school.school_name} - {self.date}"  # Updated to reflect no single student
+
