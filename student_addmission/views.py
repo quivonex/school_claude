@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log  # batch 5
 from rest_framework.permissions import AllowAny
 from accounts.utils import OptionalJWTAuthentication
 from rest_framework.views import APIView
@@ -82,7 +83,7 @@ class AdmissionFormRetrieveView(APIView):
         
 class AdmissionFormUpdateView(APIView):
     def post(self, request):
-        print("data in admission",request.data)
+        debug_log("data in admission",request.data)
         admission_id = request.data.get("id")
 
         if not admission_id:

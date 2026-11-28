@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, safe_error  # batch 5
 from accounts.utils import audit_kwargs
 from school_profile.serializers import schoolDetailsSerializer
 from school_profile.filters import apply_filters
@@ -104,7 +105,7 @@ class SchoolLeaveCalendarRetrieveView(APIView):
 
 class SchoolLeaveCalendarRetrieveAllView(APIView):
     def post(self, request, *args, **kwargs):
-        print("request.data",request.data)
+        debug_log("request.data",request.data)
         school_id = request.data.get('school_id')  # Extract school_id from request
 
         if not school_id:
@@ -176,7 +177,7 @@ class SchoolleaveFilterView(APIView):
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 class SchoolLeaveCalendarSoftDeleteView(APIView):

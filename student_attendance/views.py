@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, safe_error, today_ist  # batch 5
 import io
 from school_attendance.storage import read_file_bytes
 import cv2
@@ -258,7 +259,7 @@ class LiveGroupPhotoAttendanceView(viewsets.ViewSet):
             np_img = np.frombuffer(group_photo.read(), np.uint8)
             frame = cv2.imdecode(np_img, cv2.IMREAD_COLOR)
         except Exception as e:
-            return Response({"message": "Failed to process image.", "error": str(e)}, status=400)
+            return Response({"message": "Failed to process image.", "error": safe_error(e)}, status=400)
 
         if frame is None:
             return Response({"message": "Could not decode image."}, status=400)
@@ -342,7 +343,7 @@ class LiveGroupPhotoAttendanceView(viewsets.ViewSet):
                     
                     else:
                         attendance_in_time = attendance.in_time  # this is a string like "2025-05-19 11:34:36"
-                        print("attendance_in_time", attendance_in_time)
+                        debug_log("attendance_in_time", attendance_in_time)
 
                         try:
                             # Parse the stored datetime string
@@ -356,15 +357,15 @@ class LiveGroupPhotoAttendanceView(viewsets.ViewSet):
                             # Combine date from t1 and time from time_string
                             # t2 = datetime.combine(t1.date(), t2_time)
 
-                            print("t1 t2", t1, t2)
+                            debug_log("t1 t2", t1, t2)
 
                             # Calculate the time difference in hours
                             diff = abs((t2 - t1).total_seconds()) / 3600
-                            print("diff", diff)
+                            debug_log("diff", diff)
 
                             # Check if difference is more than 1 minute
                             is_more_than_one_minute = diff > (1/60 )
-                            print("is_more_than_one_minute", is_more_than_one_minute)
+                            debug_log("is_more_than_one_minute", is_more_than_one_minute)
 
                             # Save out_time if needed
                             if not attendance.out_time or time_string > attendance.out_time:
@@ -374,7 +375,7 @@ class LiveGroupPhotoAttendanceView(viewsets.ViewSet):
                                     attendance.save()
 
                         except ValueError as e:
-                            print("❌ Error parsing time:", e)
+                            debug_log("❌ Error parsing time:", e)
 
 
 
@@ -471,7 +472,7 @@ class StudentAttendanceRetrieveView(APIView):
             entry['in_time'] = in_time_obj.strftime("%I:%M %p")
             entry['out_time'] = out_time_obj.strftime("%I:%M %p")
 
-        print("formatted_data",formatted_data)  
+        debug_log("formatted_data",formatted_data)  
         return Response(
             {
                 "message": "Student attendance retrieved successfully.",
@@ -493,7 +494,7 @@ class RetrieveAllStudentAttendanceView(APIView):
         end_date = request.data.get('end_date')
         school_id = request.data.get('school_id')
 
-        today = date.today()
+        today = today_ist()
 
         # ✅ Check if school_id is provided
         if not school_id:
@@ -690,7 +691,7 @@ class StudentAttendanceRetrievebystdView(APIView):
         month_str = data.get("month")
         start_date = data.get("start_date")
         end_date = data.get("end_date")
-        today = date.today()
+        today = today_ist()
 
         if not standard or not division:
             return Response({"msg": "Standard and division are required", "status": "error"}, status=status.HTTP_400_BAD_REQUEST)
@@ -732,9 +733,9 @@ class StudentAttendanceRetrievebystdView(APIView):
         )
 
                     
-        print("Matched leaves:",leave_qs)
+        debug_log("Matched leaves:",leave_qs)
         for leave in leave_qs:
-            print(f"{leave.festival} from {leave.from_date} to {leave.to_date}")
+            debug_log(f"{leave.festival} from {leave.from_date} to {leave.to_date}")
 
         holidays = set()
         for leave in leave_qs:
@@ -777,7 +778,7 @@ class StudentAttendanceRetrievebystdView(APIView):
                 key = str(d.day)
                 
                
-                print(f"hd: {d}, holidays: {holidays}")
+                debug_log(f"hd: {d}, holidays: {holidays}")
 
                 if d in holidays:
                     daily_status[key] = "PH"
@@ -831,7 +832,7 @@ class StudentFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -839,14 +840,14 @@ class StudentFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(StudentAttendance, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = StudentAttendanceSerializer2(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 # 

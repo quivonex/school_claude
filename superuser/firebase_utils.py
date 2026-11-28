@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log  # batch 5
 import os
 
 import firebase_admin
@@ -20,7 +21,7 @@ def _ensure_firebase_app():
     if firebase_admin._apps:
         return True
     if not os.path.exists(FIREBASE_CRED_PATH):
-        print(f"Firebase credentials not found at {FIREBASE_CRED_PATH}; push notification skipped.")
+        debug_log(f"Firebase credentials not found at {FIREBASE_CRED_PATH}; push notification skipped.")
         return False
     firebase_admin.initialize_app(credentials.Certificate(FIREBASE_CRED_PATH))
     return True
@@ -45,8 +46,8 @@ def send_push_notification(token, title, body):
 
     try:
         response = messaging.send(message)
-        print(f"Notification sent successfully: {response}")
+        debug_log(f"Notification sent successfully: {response}")
         return response  # Firebase Message ID
     except Exception as e:
-        print(f"Error sending notification: {str(e)}")
+        debug_log(f"Error sending notification: {str(e)}")
         return None

@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, safe_error  # batch 5
 from django.shortcuts import render
 
 # Create your views here.
@@ -118,7 +119,7 @@ class FeeRecordHistoryAPIView(APIView):
         standard = request.data.get("standard")
         division = request.data.get("division")
         Year_id= request.data.get("Year")
-        print("data",request.data)
+        debug_log("data",request.data)
         if not school_id:
             return Response({"error": "School ID is required"}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -149,14 +150,14 @@ class FeeRecordHistoryAPIView(APIView):
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
-            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({"error": safe_error(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 
 class UpdateFeeRecordView(APIView):
     def post(self, request):
         data = request.data
-        print("data",data)
+        debug_log("data",data)
         school_id = request.data.get("school")
         if not school_id:
             return Response({"error": "School ID is required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -167,11 +168,11 @@ class UpdateFeeRecordView(APIView):
 
         try:
             student_id = data.get('student')
-            print("student_id",student_id)
+            debug_log("student_id",student_id)
             fee_structure_id = data.get('fee_structure')
-            print("fee_structure_id",fee_structure_id)
+            debug_log("fee_structure_id",fee_structure_id)
             year = data.get('Year')  # Expecting in 'YYYY-MM-DD' format
-            print("year",year)
+            debug_log("year",year)
 
             if not all([student_id, fee_structure_id, year]):
                 return Response({
@@ -210,7 +211,7 @@ class UpdateFeeRecordView(APIView):
         except Exception as e:
             return Response({
                 "message": "Error updating fee record",
-                "error": str(e)
+                "error": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -245,7 +246,7 @@ class FeeRecordDetailRetrieveByIdView(APIView):
         student_serializer = StudentProfileSerializer(student)
         # serializer.data['standard']=student_serializer.data['standard']
         student_data = student_serializer.data
-        print("student_data",student_data)
+        debug_log("student_data",student_data)
         main_data = serializer.data
 
         combined_data = dict(main_data)
@@ -495,7 +496,7 @@ class FeeStructureRetrieveByIdView(APIView):
 class FeeStructureByClassroomView(APIView):
     def post(self, request):
         # Added school_id validation
-        print("data",request.data)
+        debug_log("data",request.data)
         school_id = request.data.get("school")
         if not school_id:
             return Response({"error": "School ID is required"}, status=status.HTTP_400_BAD_REQUEST)

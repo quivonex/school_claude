@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, now_ist, safe_error  # batch 5
 import cv2
 from school_attendance.storage import read_image_cv2
 from django.forms import ValidationError
@@ -38,7 +39,7 @@ class BusCreateView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -50,7 +51,7 @@ class BusUpdateView(APIView):
     def post(self, request):
         try:
 
-            print("data in bus",request.data)
+            debug_log("data in bus",request.data)
             bus_id = request.data.get("id")  # Get bus ID from request
 
             if not bus_id:
@@ -90,7 +91,7 @@ class BusUpdateView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -133,7 +134,7 @@ class BusRetrieveView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -178,7 +179,7 @@ class BusRetrieveBySchoolView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -222,7 +223,7 @@ class SoftDeleteBusView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -239,14 +240,14 @@ class BusFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(Bus, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = BusSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -258,7 +259,8 @@ from rest_framework import status
 from django.db import transaction
 from rest_framework.permissions import AllowAny
 from accounts.models import User
-from accounts.utils import AuthError, authenticate, create_account, issue_tokens, own_profile_id, update_account, username_taken
+from accounts.utils import (AuthError, SettingsScopedThrottle, authenticate, create_account, issue_tokens,
+                            locked_response, own_profile_id, update_account, username_taken)
 from .models import Driver  # Adjust this based on your app structure
 
 
@@ -297,6 +299,8 @@ class DriverLoginView(APIView):
     """
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [SettingsScopedThrottle]  # batch 5: 20 login attempts / min per IP
+    throttle_scope = 'login'
 
     def post(self, request):
         name = request.data.get("username")
@@ -312,6 +316,8 @@ class DriverLoginView(APIView):
             user = authenticate(name, password, role=User.Role.DRIVER)
             driver = Driver.objects.get(user=user, is_active=True)
         except AuthError as exc:
+            if exc.code == AuthError.LOCKED:  # batch 5
+                return locked_response(exc)
             if exc.code == AuthError.INVALID_PASSWORD:
                 return Response({
                     "message": "Invalid password.",
@@ -585,7 +591,7 @@ class CreateDriverView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 # ////////////////////////////////////////////////////////////////////////
@@ -707,7 +713,7 @@ class UpdateDriverView(APIView):
            
             data = request.data
             files = request.FILES
-            print("data  driver",request.data)
+            debug_log("data  driver",request.data)
             driver_id = data.get("id")  # Driver ID to update
 
             if not driver_id:
@@ -802,7 +808,7 @@ class UpdateDriverView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -844,7 +850,7 @@ class RetrieveDriverByIdView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -895,7 +901,7 @@ class RetrieveAllDriversView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -940,7 +946,7 @@ class SoftDeleteDriverView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -956,14 +962,14 @@ class DriverFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(Driver, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = DriverSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 # //////////////////////////////////////////////////////////////////////////////
@@ -1009,8 +1015,8 @@ class CreateRouteView(APIView):
                 existing_pickup = route.pickup_time
                 existing_drop = route.drop_time
 
-                print("route",route.pickup_time)
-                print("drop_time",route.drop_time)
+                debug_log("route",route.pickup_time)
+                debug_log("drop_time",route.drop_time)
                     # Skip if existing times are missing
                 if not existing_pickup or not existing_drop:
                     continue
@@ -1039,7 +1045,7 @@ class CreateRouteView(APIView):
             return Response({
                 "msg": "An error occurred while creating the route.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1148,7 +1154,7 @@ class UpdateRouteView(APIView):
             return Response({
                 "msg": "An error occurred while updating the route.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1185,7 +1191,7 @@ class RetrieveSingleRouteView(APIView):
             return Response({
                 "msg": "An error occurred while retrieving the route.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1214,7 +1220,7 @@ class RetrieveAllRoutesView(APIView):
             return Response({
                 "msg": "An error occurred while retrieving routes.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1251,7 +1257,7 @@ class SoftDeleteRouteView(APIView):
             return Response({
                 "msg": "An error occurred while soft deleting the route.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1267,14 +1273,14 @@ class RouteFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(Route, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = RouteSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 # ////////////////////////////////////////////////////////////////////////////////
@@ -1309,7 +1315,7 @@ class CreateBusStopView(APIView):
             return Response({
                 "msg": "An error occurred while creating the bus stop.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1354,7 +1360,7 @@ class UpdateBusStopView(APIView):
             return Response({
                 "msg": "An error occurred while updating the bus stop.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1391,7 +1397,7 @@ class RetrieveSingleBusStopView(APIView):
             return Response({
                 "msg": "An error occurred while retrieving the bus stop.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1420,7 +1426,7 @@ class RetrieveAllBusStopsView(APIView):
             return Response({
                 "msg": "An error occurred while retrieving bus stops.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1457,7 +1463,7 @@ class SoftDeleteBusStopView(APIView):
             return Response({
                 "msg": "An error occurred while soft deleting the bus stop.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1474,14 +1480,14 @@ class BusStopFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(BusStop, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = BusStopSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -1560,7 +1566,7 @@ class CreateOrUpdateBusLocationView(APIView):
             return Response({
                 "msg": "An error occurred while processing the bus location.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 # ✅ Update BusLocation API
@@ -1604,7 +1610,7 @@ class UpdateBusLocationView(APIView):
             return Response({
                 "msg": "An error occurred while updating the bus location.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1648,7 +1654,7 @@ class RetrieveBusLocationByBusIdView(APIView):
             return Response({
                 "msg": "An error occurred while retrieving the bus location.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1670,7 +1676,7 @@ class RetrieveAllBusLocationsView(APIView):
             return Response({
                 "msg": "An error occurred while retrieving bus locations.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1707,7 +1713,7 @@ class SoftDeleteBusLocationView(APIView):
             return Response({
                 "msg": "An error occurred while soft deleting the bus location.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1723,14 +1729,14 @@ class BusLocationFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(BusLocation, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = BusLocationSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -1765,7 +1771,7 @@ class GetLiveBusLocationView(APIView):
             return Response({
                 "msg": "An error occurred while retrieving the bus location.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1821,8 +1827,8 @@ class AttendanceCreateView(APIView):
         except ValueError:
             return Response({'msg': 'Invalid date format', 'status': 'error'}, status=status.HTTP_400_BAD_REQUEST)
 
-        current_date = datetime.now().date()
-        current_time = datetime.now().strftime('%I:%M:%S %p')
+        current_date = now_ist().date()
+        current_time = now_ist().strftime('%I:%M:%S %p')
 
         if provided_date != current_date:
             return Response({'msg': f'Please set today\'s date: {current_date.strftime("%d-%m-%Y")}'}, status=status.HTTP_400_BAD_REQUEST)
@@ -1893,7 +1899,7 @@ class AttendanceCreateView(APIView):
                 return Response({'msg': 'Invalid data', 'status': 'error', 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
         except Exception as e:
-            return Response({'msg': 'Error processing image', 'error': str(e), 'status': 'error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'msg': 'Error processing image', 'error': safe_error(e), 'status': 'error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         
 
 class AttendanceUpdateView(APIView):
@@ -1915,7 +1921,7 @@ class AttendanceUpdateView(APIView):
         except ValueError:
             return Response({'msg': 'Invalid date format', 'status': 'error'}, status=status.HTTP_400_BAD_REQUEST)
 
-        current_date = datetime.now().date()
+        current_date = now_ist().date()
 
         # Ensure attendance can only be marked for today
         if provided_date != current_date:
@@ -1993,7 +1999,7 @@ class AttendanceUpdateView(APIView):
                 return Response({'msg': 'Invalid data', 'status': 'error', 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
         except Exception as e:
-            return Response({'msg': 'Error processing image', 'error': str(e), 'status': 'error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'msg': 'Error processing image', 'error': safe_error(e), 'status': 'error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class AttendanceRetrieveView(APIView):
@@ -2092,14 +2098,14 @@ class DriverAttendanceFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(DriverAttendance, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = DriverAttendanceSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 # 

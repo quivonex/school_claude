@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, safe_error  # batch 5
 from accounts.utils import IsSuperAdmin
 from rest_framework.permissions import AllowAny
 from accounts.utils import OptionalJWTAuthentication
@@ -17,7 +18,7 @@ from school_profile.filters import apply_filters
 from .models import AdminProfile, schoolDetails
 from rest_framework.permissions import AllowAny
 from accounts.models import User
-from accounts.utils import AuthError, authenticate, issue_tokens
+from accounts.utils import AuthError, SettingsScopedThrottle, authenticate, issue_tokens, locked_response
 from .serializers import AdminProfileSerializer, schoolDetailsSerializer, NoticeSerializer
 from rest_framework.parsers import MultiPartParser, FormParser
 # views.py
@@ -180,7 +181,7 @@ class SchoolMasterRetrieveAPIView(APIView):
     def post(self, request, *args, **kwargs):
         school_id = request.data.get('id')
     
-        print("data",request.data)
+        debug_log("data",request.data)
         if not school_id:
             return Response(
                 {
@@ -344,7 +345,7 @@ class AdminProfileRetrieveAPIView(APIView):
                 {
                     'msg': 'An unexpected error occurred',
                     'status': 'error',
-                    'errors': [str(e)]
+                    'errors': [safe_error(e)]
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
@@ -368,6 +369,8 @@ class LoginView(APIView):
     """
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [SettingsScopedThrottle]  # batch 5: 20 login attempts / min per IP
+    throttle_scope = 'login'
 
     def post(self, request):
         username = request.data.get('username')
@@ -392,6 +395,8 @@ class LoginView(APIView):
         try:
             user = authenticate(username, password, role=User.Role.ADMIN)
         except AuthError as exc:
+            if exc.code == AuthError.LOCKED:  # batch 5
+                return locked_response(exc)
             if exc.code == AuthError.USER_NOT_FOUND:
                 return Response({
                     'msg': 'Invalid username. Admin profile not found.',
@@ -438,7 +443,7 @@ class AdminProfileFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -446,14 +451,14 @@ class AdminProfileFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(AdminProfile, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = AdminProfileSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -612,7 +617,7 @@ from django.shortcuts import get_object_or_404
 
 class NoticeCreateView(APIView):
     def post(self, request):
-        print("request.data", request.data)
+        debug_log("request.data", request.data)
         audience = request.data.get('audience')
         students = request.data.get('students', [])
         teachers = request.data.get('teachers', [])
@@ -635,7 +640,7 @@ class NoticeCreateView(APIView):
             if audience == 'SelectedTeachers':
                 # teacher_ids = [t['id'] if isinstance(t, dict) else t for t in teachers]
                 teacher_ids = [int(t['id']) if isinstance(t, dict) else int(t) for t in teachers]
-                print("teacher_ids",teacher_ids)
+                debug_log("teacher_ids",teacher_ids)
                 devices = FCMDevice.objects.filter(teacher_user_id__in=teacher_ids)
                 device_map = {device.teacher_user_id: device.token for device in devices}
 
@@ -644,7 +649,7 @@ class NoticeCreateView(APIView):
                     if token:
                         send_push_notification(token, "New notice", "This is a new notice.")
                     else:
-                        print(f"No FCM token found for teacher ID {t_id}")
+                        debug_log(f"No FCM token found for teacher ID {t_id}")
 
             # ============================
             # Notify Selected Students
@@ -659,7 +664,7 @@ class NoticeCreateView(APIView):
                     if token:
                         send_push_notification(token, "Hello Student: New notice", "This is a new notice.")
                     else:
-                        print(f"No FCM token found for student ID {s_id}")
+                        debug_log(f"No FCM token found for student ID {s_id}")
 
             # ============================
             # Notify All Teachers
@@ -699,7 +704,7 @@ from django.db import models
 class NoticeUpdateView(APIView):
     def post(self, request):
         notice_id = request.data.get("id")
-        print("data",request.data)
+        debug_log("data",request.data)
         audience = request.data.get('audience')
         students = request.data.get('students', [])
         teachers = request.data.get('teachers', [])
@@ -728,7 +733,7 @@ class NoticeUpdateView(APIView):
             if audience == 'SelectedTeachers':
                 # teacher_ids = [t['id'] if isinstance(t, dict) else t for t in teachers]
                 teacher_ids = [int(t['id']) if isinstance(t, dict) else int(t) for t in teachers]
-                print("teacher_ids",teacher_ids)
+                debug_log("teacher_ids",teacher_ids)
                 devices = FCMDevice.objects.filter(teacher_user_id__in=teacher_ids)
                 device_map = {device.teacher_user_id: device.token for device in devices}
 
@@ -737,7 +742,7 @@ class NoticeUpdateView(APIView):
                     if token:
                         send_push_notification(token, "New notice", "This is a new notice.")
                     else:
-                        print(f"No FCM token found for teacher ID {t_id}")
+                        debug_log(f"No FCM token found for teacher ID {t_id}")
 
             # ============================
             # Notify Selected Students
@@ -753,7 +758,7 @@ class NoticeUpdateView(APIView):
                 # student_ids = [s['id'] if isinstance(s, dict) else s for s in students]
                 student_ids = [int(s['id']) if isinstance(s, dict) else int(s) for s in students]
 
-                print("students",student_ids)
+                debug_log("students",student_ids)
                 
                 devices = FCMDevice.objects.filter(student_user_id__in=student_ids)
                 device_map = {device.student_user_id: device.token for device in devices}
@@ -763,7 +768,7 @@ class NoticeUpdateView(APIView):
                     if token:
                         send_push_notification(token, "Hello Student: New notice", "This is a new notice.")
                     else:
-                        print(f"No FCM token found for student ID {s_id}")
+                        debug_log(f"No FCM token found for student ID {s_id}")
 
             # ============================
             # Notify All Teachers
@@ -906,7 +911,7 @@ class NoticeFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters notice:", filters)
+            debug_log("Applied Filters notice:", filters)
             
 
             if not isinstance(filters, dict):
@@ -914,14 +919,14 @@ class NoticeFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(Notice, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = NoticeSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -1051,7 +1056,7 @@ class SchoolFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -1059,14 +1064,14 @@ class SchoolFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(schoolDetails, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = schoolDetailsSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -1085,7 +1090,7 @@ from datetime import datetime
 
 class VisitorCreateView(APIView):
     def post(self, request):
-        print("data visitor",request.data)
+        debug_log("data visitor",request.data)
         school_id = request.data.get("school")
         if not school_id:
             return Response({"error": "School ID is required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -1221,7 +1226,7 @@ class VisitorFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -1229,14 +1234,14 @@ class VisitorFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(Visitor, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = VisitorSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -1440,7 +1445,7 @@ class TourFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -1448,14 +1453,14 @@ class TourFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(StaffTour, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = StaffTourSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -1622,7 +1627,7 @@ from .serializers import TimeMasterSerializer, BreakTimeSerializer, PeriodSerial
 
 class TimeMasterCreateView(APIView):
     def post(self, request):
-        print("Data in TimeMaster:", request.data)
+        debug_log("Data in TimeMaster:", request.data)
 
         school_id = request.data.get("school")
         if not school_id:
@@ -1718,7 +1723,7 @@ class TimeMasterByWeekdayView(APIView):
             return Response({
                 "msg": "An unexpected error occurred.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 from rest_framework.views import APIView
@@ -1761,7 +1766,7 @@ class PeriodsByWeekdayView(APIView):
             return Response({
                 "msg": "An unexpected error occurred.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 class TimeMasterUpdateView(APIView):

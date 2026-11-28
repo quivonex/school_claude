@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 PUBLIC_URLS = {
     # login / account
     'auth/register/', 'auth/login/', 'auth/token/refresh/',
+    'auth/password/forgot/', 'auth/password/reset/',  # batch 5
     'superuser/superadmin/login/', 'school/adm_login/', 'teacher_profile/teacher_login/',
     'teacher_profile/Student_login/', 'staff/staff/login/', 'school_bus/driver_login/',
     # 1. admission form submission

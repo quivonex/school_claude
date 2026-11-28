@@ -1,3 +1,4 @@
+from school_attendance.utils import safe_error  # batch 5
 from accounts.utils import own_profile_id
 from rest_framework.permissions import AllowAny
 from accounts.utils import OptionalJWTAuthentication
@@ -55,7 +56,7 @@ class CreateAppUpdateView(APIView):
 
         except Exception as e:
             return Response({
-                "msg": str(e),
+                "msg": safe_error(e),
                 "status": "error"
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
@@ -141,7 +142,7 @@ class GetAppUpdateView(APIView):
 
         except Exception as e:
             return Response({
-                "msg": str(e),
+                "msg": safe_error(e),
                 "status": "error",
                 "data": {}
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -203,7 +204,7 @@ class CreateStudentAppUpdateView(APIView):
 
         except Exception as e:
             return Response({
-                "msg": str(e),
+                "msg": safe_error(e),
                 "status": "error",
                 "data": {}
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -291,7 +292,7 @@ class StudentAppUpdateView(APIView):
 
         except Exception as e:
             return Response({
-                "msg": str(e),
+                "msg": safe_error(e),
                 "status": "error",
                 "data": {}
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -342,7 +343,7 @@ class CreateDriverAppUpdateView(APIView):
 
         except Exception as e:
             return Response({
-                "msg": str(e),
+                "msg": safe_error(e),
                 "status": "error",
                 "data": {}
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -429,7 +430,7 @@ class DriverAppUpdateView(APIView):
 
         except Exception as e:
             return Response({
-                "msg": str(e),
+                "msg": safe_error(e),
                 "status": "error",
                 "data": {}
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
@@ -533,7 +534,7 @@ class SaveFCMTokenView(APIView):
 
         except Exception as e:
             return Response(
-                {"msg": "An error occurred while saving the token", "error": str(e)},
+                {"msg": "An error occurred while saving the token", "error": safe_error(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 

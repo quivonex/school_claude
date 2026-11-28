@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log  # batch 5
 # import cv2
 # import numpy as np
 # import face_recognition
@@ -67,7 +68,7 @@ def detect_face(image):
         face = image[y:y + h, x:x + w]
         return cv2.resize(face, (100, 100))  # Resize for uniformity
     except Exception as e:
-        print(f"Error in face detection: {str(e)}")
+        debug_log(f"Error in face detection: {str(e)}")
         return None
 
 def encode_face(image):
@@ -80,7 +81,7 @@ def encode_face(image):
         face_encoding = face_recognition.face_encodings(rgb_image, face_locations)[0]
         return face_encoding
     except Exception as e:
-        print(f"Error in face encoding: {str(e)}")
+        debug_log(f"Error in face encoding: {str(e)}")
         return None
 
 def compare_faces(encoding1, encoding2, tolerance=0.6):
@@ -98,7 +99,7 @@ def compare_faces(encoding1, encoding2, tolerance=0.6):
     try:
         return face_recognition.compare_faces([encoding1], encoding2, tolerance=tolerance)[0]
     except Exception as e:
-        print(f"Error comparing faces: {str(e)}")
+        debug_log(f"Error comparing faces: {str(e)}")
         return False
 
 def detect_and_encode_face(image):
@@ -118,7 +119,7 @@ def detect_and_encode_face(image):
             return None
         return face_recognition.face_encodings(rgb_image, face_locations)[0]
     except Exception as e:
-        print(f"Error in face encoding: {str(e)}")
+        debug_log(f"Error in face encoding: {str(e)}")
         return None
 
 

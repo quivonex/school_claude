@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log  # batch 5
 from accounts.utils import audit_kwargs
 from rest_framework.permissions import AllowAny
 from accounts.utils import OptionalJWTAuthentication
@@ -17,7 +18,7 @@ class ContactUsListCreateAPIView(APIView):
     # parser_classes = [MultiPartParser, FormParser] 
 
     def post(self, request, *args, **kwargs):
-        print("data",request.data)
+        debug_log("data",request.data)
         school_id = request.data.get('school')  
         if not school_id:
             return Response(
@@ -55,7 +56,7 @@ class ContactUsRetrieveUpdateAPIView(APIView):
     def post(self, request, *args, **kwargs):
         school_id = request.data.get('school_id')  # Ensure school_id is in the request body
         contact_us_id = request.data.get('id')  # Optionally, id in the request body for update
-        print("data",request.data)
+        debug_log("data",request.data)
         if not school_id:
             return Response(
                 {"error": "school_id is required in the request body."},

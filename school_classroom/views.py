@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, safe_error  # batch 5
 from accounts.utils import audit_kwargs
 from django.forms import ValidationError
 from rest_framework.views import APIView
@@ -87,7 +88,7 @@ class ClassroomCreateAPIView(APIView):
             return Response({
                 'msg': 'Something went wrong while creating classrooms',
                 'status': 'error',
-                'errors': [str(e)]
+                'errors': [safe_error(e)]
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -120,7 +121,7 @@ class ClassroomRetrieveAPIView(APIView):
             return Response({
                 'msg': 'Something went wrong while retrieving the classroom',
                 'status': 'error',
-                'errors': [str(e)]
+                'errors': [safe_error(e)]
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -161,7 +162,7 @@ class ClassroomUpdateAPIView(APIView):
             return Response({
                 'msg': 'Something went wrong while updating the classroom',
                 'status': 'error',
-                'errors': [str(e)]
+                'errors': [safe_error(e)]
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -221,14 +222,14 @@ class ClassroomFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(Classroom, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = ClassroomSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
         
@@ -297,7 +298,7 @@ class StandardSchoolAPIView(APIView):
             return Response({
                 'msg': 'Something went wrong while retrieving classrooms',
                 'status': 'error',
-                'errors': [str(e)]
+                'errors': [safe_error(e)]
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -367,7 +368,7 @@ class DivisionByStandardAPIView(APIView):
                 'msg': 'Internal server error occurred while retrieving data.',
                 'status': 'error',
                 'data': [],
-                'errors': [str(e)]
+                'errors': [safe_error(e)]
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -451,7 +452,7 @@ class RollNumbersAPIView(APIView):
                 'msg': 'An internal server error occurred while retrieving roll numbers.',
                 'status': 'error',
                 'data': [],
-                'errors': [str(e)]
+                'errors': [safe_error(e)]
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         
 
@@ -516,7 +517,7 @@ class EventCreateView(APIView):
                 {
                     "msg": "An unexpected error occurred.",
                     "status": "error",
-                    "error_details": str(e),
+                    "error_details": safe_error(e),
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
@@ -572,9 +573,9 @@ class EventRetrieveView(APIView):
 
     def post(self, request):
         try:
-            print("request.data",request.data)
+            debug_log("request.data",request.data)
             event_id = request.data.get("id")  # Get event ID from request
-            print("event_id",event_id)
+            debug_log("event_id",event_id)
             if not event_id:
                 return Response({
                     "msg": "Event ID is required.",
@@ -607,7 +608,7 @@ class EventRetrieveView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -628,7 +629,7 @@ class EventUpdateView(APIView):
         try:
             event_id = request.data.get("id")
 
-            print("request",request.data)
+            debug_log("request",request.data)
             if not event_id:
                 return Response(
                     {"msg": "Event ID is required.", "status": "error"},
@@ -641,16 +642,16 @@ class EventUpdateView(APIView):
                 images_to_delete = request.data.get('delete_images', [])  # Expecting a list of image IDs
                 # images_to_delete = request.data.get("images_to_delete", "")
                 # Convert "5,6" => [5, 6]
-                print("images_to_delete ll",images_to_delete)
+                debug_log("images_to_delete ll",images_to_delete)
                 image_ids = [int(i) for i in images_to_delete.split(",") if i.strip().isdigit()]
 
-                print("images_to_delete jj",image_ids)
+                debug_log("images_to_delete jj",image_ids)
 
                 if(image_ids):
 
-                    print("images_to_delete",image_ids)
+                    debug_log("images_to_delete",image_ids)
                     for img_id in image_ids:
-                        print("img_id",img_id)
+                        debug_log("img_id",img_id)
                         try:
                             image_obj = EventImage.objects.get(id=img_id, event=event)
                             image_obj.is_active=False  # Delete the file
@@ -697,7 +698,7 @@ class EventUpdateView(APIView):
 
         except Exception as e:
             return Response(
-                {"msg": "An error occurred.", "status": "error", "error_details": str(e)},
+                {"msg": "An error occurred.", "status": "error", "error_details": safe_error(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
@@ -722,7 +723,7 @@ class EventListView(APIView):
 
         except Exception as e:
             return Response(
-                {"msg": "An error occurred.", "status": "error", "error_details": str(e)},
+                {"msg": "An error occurred.", "status": "error", "error_details": safe_error(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
@@ -774,12 +775,12 @@ class EventFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(Event, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = EventSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 

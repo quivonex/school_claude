@@ -45,3 +45,10 @@ STORAGES = {
 }
 EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
 DEBUG = False
+
+# Batch 5: rate limits high enough for the test suite (throttle tests override them),
+# quiet logs, a fresh cache for throttle counters.
+API_THROTTLE_RATES = {'login': '100000/min', 'otp': '100000/min'}
+LOGGING['loggers']['school']['level'] = 'CRITICAL'  # noqa: F405
+CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'tests'}}
+

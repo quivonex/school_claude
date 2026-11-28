@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, now_ist, safe_error  # batch 5
 
 from io import BytesIO
 from django.forms import ValidationError
@@ -41,7 +42,7 @@ class ItemCreateView(APIView):
 
 class ItemNameListView(APIView):
     def post(self, request, *args, **kwargs):
-        print("data",request.data)
+        debug_log("data",request.data)
         school_id = request.data.get("school_id")
         if not school_id:
                 return Response({
@@ -124,7 +125,7 @@ class ItemMonthlyStockCreateOrUpdateView(APIView):
             return Response({
                 'msg': 'Error while adding/updating monthly stock',
                 'status': 'error',
-                'errors': str(e)
+                'errors': safe_error(e)
             }, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -294,7 +295,7 @@ class ItemUpdateView(APIView):
                 return Response({
                     'msg': 'Error updating monthly quantity',
                     'status': 'error',
-                    'detail': str(e)
+                    'detail': safe_error(e)
                 }, status=status.HTTP_400_BAD_REQUEST)
 
         return Response({
@@ -374,7 +375,7 @@ class UseItemView(APIView):
         month = request.data.get('month')  # e.g., "Jan"
         year = request.data.get('year')    # e.g., 2025
 
-        print("data",request.data)
+        debug_log("data",request.data)
         if not all([item_id, used_quantity, unit, used_date, used_time, month, year]):
             return Response({'msg': 'All fields are required', 'status': 'error'}, status=400)
 
@@ -487,7 +488,7 @@ class AddWasteStockView(APIView):
     
 class GetTodayItemUsageView(APIView):
     def post(self, request, *args, **kwargs):
-        today = datetime.now().strftime("%d-%m-%Y")  # Assuming the date is stored in "DD-MM-YYYY" format
+        today = now_ist().strftime("%d-%m-%Y")  # Assuming the date is stored in "DD-MM-YYYY" format
         usages = ItemUsage.objects.filter(date=today)
 
         if not usages.exists():
@@ -642,8 +643,8 @@ class AllItemMonthlyStockPdf(APIView):
             'stocks': stock_data,
             'month': month,
             'year': year,
-            'generated_date': datetime.now().strftime('%d-%m-%Y'),
-            'generated_time': datetime.now().strftime('%I:%M %p'),
+            'generated_date': now_ist().strftime('%d-%m-%Y'),
+            'generated_time': now_ist().strftime('%I:%M %p'),
         }
 
         # Render HTML
@@ -696,14 +697,14 @@ class ItemMonthlyFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(ItemMonthlyStock, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = ItemMonthlyStockSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -721,14 +722,14 @@ class ItemFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(Item, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = ItemSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 from .models import DayMenu
@@ -736,7 +737,7 @@ from .models import DayMenu
 class DayMenuCreateAPIView(APIView):
     def post(self, request):
         school_id = request.data.get('school')
-        print("data",school_id)
+        debug_log("data",school_id)
         # school = get_object_or_404(schoolDetails, id=school_id)
         serializer = DayMenuSerializer(data=request.data)
         if serializer.is_valid():
@@ -790,7 +791,7 @@ class DayMenuRetrieveAPIView(APIView):
 class DayMenuRetrieveAllAPIView(APIView):
     def post(self, request):
         school_id = request.data.get('school')
-        print("data",school_id)
+        debug_log("data",school_id)
         school = get_object_or_404(schoolDetails, id=school_id)
         if not school:
             return Response({'msg': 'Invalid school ID.', 'status': 'error'}, status=400)

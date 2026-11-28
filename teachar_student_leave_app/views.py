@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, safe_error  # batch 5
 from school_attendance.academic_year import find_classroom, get_classroom
 from accounts.utils import is_admin, own_profile_id
 from django.forms import ValidationError
@@ -144,7 +145,7 @@ class TeacherLeaveAppRetrieveView(APIView):
 
         except Exception as e:
             return Response(
-                {"msg": str(e), "status": "error"},
+                {"msg": safe_error(e), "status": "error"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
     
@@ -238,8 +239,8 @@ class LeaveApprovalView(APIView):
         #     )
 
 
-        print("🔹 Request received. Checking authentication...")
-        print("Request Data:", request.data)  # Print received data
+        debug_log("🔹 Request received. Checking authentication...")
+        debug_log("Request Data:", request.data)  # Print received data
         # Batch 2: the approving admin is the logged-in user (was request.data['username']).
         if not is_admin(request):
             return Response(
@@ -366,7 +367,7 @@ class student_leave_appCreateView(APIView):
                 'msg': 'School ID is required.',
             }, status=status.HTTP_400_BAD_REQUEST)
             student_id = own_profile_id(request, "STUDENT") or request.data.get("student")  # batch 2: student = self
-            print("student_id",student_id)
+            debug_log("student_id",student_id)
             
             if not student_id:
                 return Response(
@@ -390,7 +391,7 @@ class student_leave_appCreateView(APIView):
             student_division = student.division
 
             # Debugging logs (remove in production)
-            print(f"Student Standard: {student_standard}, Division: {student_division}")
+            debug_log(f"Student Standard: {student_standard}, Division: {student_division}")
 
             # Get classroom details and find class teacher
             # Batch 4: the student's own classroom (year + school aware fallback)
@@ -463,7 +464,7 @@ class student_leave_appCreateView(APIView):
                 {
                     "msg": "An unexpected error occurred.",
                     "status": "error",
-                    "error_details": str(e),
+                    "error_details": safe_error(e),
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
@@ -495,7 +496,7 @@ class student_leave_appRetrieveView(APIView):
 
         except Exception as e:
             return Response(
-                {'msg': 'An unexpected error occurred.', 'status': 'error', 'error_details': str(e)},
+                {'msg': 'An unexpected error occurred.', 'status': 'error', 'error_details': safe_error(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -666,7 +667,7 @@ class TeacherLeaveRequestsView(APIView):
             return Response({'msg': str(ve), 'status': 'error'}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             return Response(
-                {'msg': 'An unexpected error occurred.', 'status': 'error', 'error_details': str(e)},
+                {'msg': 'An unexpected error occurred.', 'status': 'error', 'error_details': safe_error(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -750,7 +751,7 @@ class ClassTeacherLeaveApprovalView(APIView):
 
         except Exception as e:
             return Response(
-                {'msg': 'An unexpected error occurred.', 'status': 'error', 'error_details': str(e)},
+                {'msg': 'An unexpected error occurred.', 'status': 'error', 'error_details': safe_error(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -776,7 +777,7 @@ class teacher_leave_FilterView(APIView):
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 # //
 
@@ -801,6 +802,6 @@ class student_leave_FilterView(APIView):
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 # //

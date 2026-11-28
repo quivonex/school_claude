@@ -1,5 +1,7 @@
 # School Backend – Batch 1
 
+> **Batch 5 applied:** security (forgot password by e-mail OTP, admin reset, lockout, rate limits, logout-all, logging). See **[BATCH_5.md](BATCH_5.md)**. Adds migrations.
+>
 > **Batch 4 applied:** academic-year rollover (student promotion, teacher rollover, class history). See **[BATCH_4.md](BATCH_4.md)**. This batch adds migrations.
 >
 > **Batch 3 applied:** roles and school scoping. See **[BATCH_3.md](BATCH_3.md)**; the role table is `accounts/access_policy.py`.

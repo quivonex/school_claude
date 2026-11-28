@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, safe_error  # batch 5
 from school_attendance.academic_year import get_classroom
 from django.forms import ValidationError
 from rest_framework.views import APIView
@@ -110,7 +111,7 @@ class BulkCreateTeacherTimetableView(APIView):
         try:
             with transaction.atomic():  # Ensures all or nothing is saved
                 for entry in data:
-                    print("subject",entry.get('subject'))
+                    debug_log("subject",entry.get('subject'))
                     subject_id = entry.get('subject')
                     try:
                         subject = SubjectMaster.objects.get(id=subject_id)
@@ -174,11 +175,11 @@ class BulkCreateTeacherTimetableView(APIView):
             }, status=status.HTTP_201_CREATED if not errors else status.HTTP_207_MULTI_STATUS)
 
         except Exception as e:
-            print("error in timetable",str(e))
+            debug_log("error in timetable",str(e))
             return Response({
                 "message": "An error occurred while creating timetables.",
                 "status": "error",
-                "details": str(e)
+                "details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -195,7 +196,7 @@ class TeacherTimetableRetrieveAllView(APIView):
 
             timetables = TeacherTimetable.objects.filter(school_id=school_id)
 
-            print("timetables",timetables)
+            debug_log("timetables",timetables)
             serializer = TeacherTimetableSerializer(timetables, many=True)
             return Response({
                 "msg": "Teacher timetables retrieved successfully.",
@@ -206,7 +207,7 @@ class TeacherTimetableRetrieveAllView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -215,7 +216,7 @@ class TeacherTimetableFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -223,14 +224,14 @@ class TeacherTimetableFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(TeacherTimetable, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = TeacherTimetableSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -274,7 +275,7 @@ class TeacherTimetableRetrieveView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         
 
@@ -329,7 +330,7 @@ class TeacherTimetableUpdateView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -375,7 +376,7 @@ class TeacherTimetableRetrieveByTeacherView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -429,7 +430,7 @@ class TeacherTimetableRetrieveByClassroomView(APIView):
             return Response({
                 "msg": "An error occurred.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -450,7 +451,7 @@ class TimetableFilterView(APIView):
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -471,7 +472,7 @@ class SubjectFilterView(APIView):
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 # /////////////////////////////////////////////////////////////////////////////////////////
 
@@ -764,7 +765,7 @@ class SchoolhomeworkFilterView(APIView):
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -872,7 +873,7 @@ class RetrieveAllTeacherSubjectDetailsView(APIView):
             serializer = TeacherSubjectDetailsSerializer(queryset, many=True)
             return Response({'success': True, 'data': serializer.data}, status=status.HTTP_200_OK)
         except Exception as e:
-            return Response({'success': False, 'message': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'success': False, 'message': safe_error(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class RetrieveTeacherSubjectDetailsView(APIView):
@@ -896,7 +897,7 @@ class RetrieveTeacherSubjectDetailsView(APIView):
         except TeacherSubjectDetails.DoesNotExist:
             return Response({'success': False, 'message': 'Record not found.'}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
-            return Response({'success': False, 'message': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'success': False, 'message': safe_error(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 
@@ -921,7 +922,7 @@ class TeacherSubjectClassView(APIView):
         except TeacherSubjectDetails.DoesNotExist:
             return Response({'success': False, 'message': 'Record not found.'}, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
-            return Response({'success': False, 'message': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'success': False, 'message': safe_error(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 
@@ -1089,7 +1090,7 @@ class ListTimetableEntriesView(APIView):
 
         except Exception as e:
             return Response(
-                {"error": f"An unexpected error occurred: {str(e)}"},
+                {"error": f"An unexpected error occurred: {safe_error(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
@@ -1125,7 +1126,7 @@ class ListTimetableEntriesViewApp(APIView):
 
         except Exception as e:
             return Response(
-                {"error": f"An unexpected error occurred: {str(e)}"},
+                {"error": f"An unexpected error occurred: {safe_error(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 

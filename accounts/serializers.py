@@ -3,7 +3,8 @@ from django.db import transaction
 from rest_framework import serializers
 
 from .models import User
-from .utils import AccountError, create_account, get_profile_model, update_account, username_taken
+from .utils import (AccountError, create_account, get_profile_model, update_account, username_taken,
+                    validate_admin_password)
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -50,6 +51,11 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         role = attrs['role']
+        if role in (User.Role.ADMIN, User.Role.SUPERADMIN):  # batch 5: admin password rule
+            try:
+                validate_admin_password(attrs.get('password'))
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError({'password': exc.messages})
         if role == User.Role.ADMIN and not attrs.get('school'):
             raise serializers.ValidationError({'school': ['School is required for an ADMIN.']})
 

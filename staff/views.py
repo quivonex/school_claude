@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny
 
 from accounts.models import User
-from accounts.utils import AuthError, authenticate, issue_tokens
+from accounts.utils import AuthError, SettingsScopedThrottle, authenticate, issue_tokens, locked_response
 
 from .models import SchoolStaffProfile
 from .serializers import SchoolStaffProfileSerializer
@@ -105,6 +105,8 @@ class SchoolStaffLoginView(APIView):
     """
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [SettingsScopedThrottle]  # batch 5: 20 login attempts / min per IP
+    throttle_scope = 'login'
 
     def post(self, request):
         username = request.data.get('username')
@@ -122,6 +124,8 @@ class SchoolStaffLoginView(APIView):
             user = authenticate(username, password, role=User.Role.STAFF)
             staff = SchoolStaffProfile.objects.get(user=user)
         except (AuthError, SchoolStaffProfile.DoesNotExist) as exc:
+            if getattr(exc, 'code', None) == AuthError.LOCKED:  # batch 5
+                return locked_response(exc)
             code = getattr(exc, 'code', AuthError.USER_NOT_FOUND)
             if code == AuthError.INVALID_PASSWORD:
                 return Response({

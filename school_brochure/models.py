@@ -1,3 +1,4 @@
+import secrets
 from django.db import models
 from school_profile.models import schoolDetails,AdminProfile  # ✅ Ensure correct model import
 
@@ -110,10 +111,11 @@ class EmailOTP(models.Model):
     otp = models.CharField(max_length=6, blank=True)  # <-- allow blank
     created_at = models.DateTimeField(auto_now_add=True)
     is_verified = models.BooleanField(default=False)
+    attempts = models.PositiveSmallIntegerField(default=0)  # batch 5: wrong tries (max 5)
 
     def save(self, *args, **kwargs):
         if not self.otp:
-            self.otp = str(random.randint(100000, 999999))
+            self.otp = f"{secrets.randbelow(10 ** 6):06d}"  # batch 5: secure random
         super().save(*args, **kwargs)
 
 

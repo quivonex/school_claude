@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, safe_error  # batch 5
 from django.forms import ValidationError
 from django.shortcuts import render
 
@@ -171,7 +172,7 @@ class BookFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -179,14 +180,14 @@ class BookFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(Book, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = BookSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -204,7 +205,7 @@ class CreateIssueView(APIView):
     def post(self, request):
         data = request.data
 
-        print("issue",data)
+        debug_log("issue",data)
        
 
         # Validate foreign keys
@@ -296,7 +297,7 @@ class IssueFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -304,12 +305,12 @@ class IssueFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(Issue, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = IssueSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 

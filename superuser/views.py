@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, safe_error  # batch 5
 from accounts.utils import IsSuperAdmin
 from django.shortcuts import render
 
@@ -180,7 +181,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from accounts.models import User
-from accounts.utils import AuthError, authenticate, issue_tokens
+from accounts.utils import AuthError, SettingsScopedThrottle, authenticate, issue_tokens, locked_response
 from .models import SuperAdmin
 
 class SuperAdminLoginAPIView(APIView):
@@ -190,6 +191,8 @@ class SuperAdminLoginAPIView(APIView):
     """
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [SettingsScopedThrottle]  # batch 5: 20 login attempts / min per IP
+    throttle_scope = 'login'
 
     def post(self, request, *args, **kwargs):
         username = request.data.get("username")
@@ -198,6 +201,8 @@ class SuperAdminLoginAPIView(APIView):
         try:
             user = authenticate(username, password, role=User.Role.SUPERADMIN)
         except AuthError as exc:
+            if exc.code == AuthError.LOCKED:  # batch 5
+                return locked_response(exc)
             if exc.code == AuthError.MISSING_CREDENTIALS:
                 return Response({
                     'status': 'error',
@@ -402,7 +407,7 @@ class TeacherReportingRequestUpdateView(APIView):
         request_id = request.data.get('id')
         reviewed_by = request.user.id  # was request.data['reviewed_by']
         status_s=request.data.get('status')
-        print("status_s",status_s)
+        debug_log("status_s",status_s)
         if not request_id:
             return Response({
                 "status": False,
@@ -474,9 +479,9 @@ logger = logging.getLogger(__name__)
 
 class schoolNoticeUpdateView(APIView):
     def post(self, request):
-        print("data super notice",request.data)
+        debug_log("data super notice",request.data)
         notice_id = request.data.get("id")
-        print("notice_id",notice_id)
+        debug_log("notice_id",notice_id)
         if not notice_id:
             return Response({
                 "status": False,
@@ -497,7 +502,7 @@ class schoolNoticeUpdateView(APIView):
             return Response({
                 "status": False,
                 "message": "Notice not found or inactive",
-                "error": {"exception": str(e), "id": ["Invalid ID"]}
+                "error": {"exception": safe_error(e), "id": ["Invalid ID"]}
             }, status=status.HTTP_404_NOT_FOUND)
 
         serializer = schoolNoticeSerializer(notice, data=request.data, partial=True, context={'request': request})
@@ -532,7 +537,7 @@ class school_noticeRetrieveView(APIView):
         except Exception as e:
             return Response(
                 {
-                    'msg': f'Error: {str(e)}',
+                    'msg': f'Error: {safe_error(e)}',
                     'status': 'error',
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -608,7 +613,7 @@ class AllSchoolNoticesAPIView(APIView):
             return Response({
                 'status': False,
                 'message': 'Failed to retrieve notices.',
-                'error': str(e)
+                'error': safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 

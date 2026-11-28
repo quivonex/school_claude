@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, safe_error, today_ist  # batch 5
 from school_attendance.academic_year import find_classroom, get_classroom
 from accounts.utils import audit_kwargs
 import io
@@ -27,7 +28,7 @@ from django.contrib.auth.hashers import check_password
 
 class StudentProfileCreateView(APIView):
     def post(self, request):
-        print("req",request.data)
+        debug_log("req",request.data)
         
         # admission_form_id = request.data.get("admission_form_id")
        
@@ -58,8 +59,8 @@ class StudentProfileCreateView(APIView):
         # Fetch classroom based on standard and division
         standard = request.data.get("standard")
         division = request.data.get("division")
-        print("standard",standard)
-        print("division",division)
+        debug_log("standard",standard)
+        debug_log("division",division)
 
         # Batch 4: year-aware (body academic_year, else the school's current year)
         classroom = find_classroom(school_obj, standard, division, request.data.get("academic_year"))
@@ -477,7 +478,7 @@ from .serializers import StudentProfileSerializer
 
 class UpdateStudentProfileAPIView(APIView):
     def post(self, request):
-        print("data",request.data)
+        debug_log("data",request.data)
         student_id = request.data.get('id')
         school_id=request.data.get("school")
         standard = request.data.get("standard")
@@ -499,7 +500,7 @@ class UpdateStudentProfileAPIView(APIView):
         classroom = find_classroom(school_id, standard, division, request.data.get("academic_year"))  # batch 4
         data = request.data.copy()
         if classroom:
-            print("class",classroom)
+            debug_log("class",classroom)
             data['classroom']=classroom.id
 
         serializer = StudentProfileSerializer(student, data, partial=True)
@@ -847,7 +848,7 @@ class RetrieveAllStudentsView(APIView):
             return Response({
                 "msg": "An error occurred while retrieving students.",
                 "status": "error",
-                "error_details": str(e),
+                "error_details": safe_error(e),
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1069,14 +1070,14 @@ class BonafideCertificateView(APIView):
             trust = Trust.objects.filter(is_active=True).first()  # You can filter based on any other condition if needed
             if not trust:
                 return Response({"msg": "No active trust found."}, status=status.HTTP_404_NOT_FOUND)
-            print("school",school.school_name)
+            debug_log("school",school.school_name)
             academic_year = AcademicYear.objects.filter(is_active=True).first()  # You can filter based on any other condition if needed
             # ✅ Create a BonafideEntry record
             BonafideEntry.objects.create(
                 student=student,
                 school=school,
                 reason=reason,
-                date_taken=date.today()
+                date_taken=today_ist()
             )
 
             # Prepare context for certificate rendering
@@ -1087,7 +1088,7 @@ class BonafideCertificateView(APIView):
                 "academic_year": academic_year,
                 "reason":reason,
                 # "academic_year": getattr(student, 'academic_year', "2024-2025"),
-                "date": date.today().strftime("%d-%m-%Y")
+                "date": today_ist().strftime("%d-%m-%Y")
             }
 
             html_string = render_to_string('bonafied.html', context)
@@ -1129,7 +1130,7 @@ class BonafideCertificateView(APIView):
         except Exception as e:
             return Response({
                 'msg': 'Error generating bonafide certificate.',
-                'error': str(e),
+                'error': safe_error(e),
                 'status': 'error'
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
@@ -1168,7 +1169,7 @@ class StudentsByGenderAPIView(APIView):
             return Response({
                 "status": "error",
                 "message": "An error occurred while retrieving students.",
-                "error": str(e),
+                "error": safe_error(e),
                 "data": {}
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
@@ -1179,7 +1180,7 @@ class StudentByStandardDivisionAPIView(APIView):
         standard = request.data.get("standard")
         division = request.data.get("division")
         school_id = request.data.get("school")
-        print("data",request.data)
+        debug_log("data",request.data)
         if not standard or not division:
             return Response({
                 "error": "Both 'standard' and 'division' fields are required."
@@ -1233,11 +1234,11 @@ class TransferCertificateView(APIView):
             if not trust:
                 return Response({"msg": "No active trust found."}, status=status.HTTP_404_NOT_FOUND)
 
-            print("trust",trust.id)
+            debug_log("trust",trust.id)
             context = {
                 "student": student,
                 "schoolDetails": school,
-                "date": date.today().strftime("%d-%m-%Y"),
+                "date": today_ist().strftime("%d-%m-%Y"),
                 "trust":trust
             }
 
@@ -1264,7 +1265,7 @@ class TransferCertificateView(APIView):
         except Exception as e:
             return Response({
                 'msg': 'Error generating transfer certificate.',
-                'error': str(e),
+                'error': safe_error(e),
                 'status': 'error'
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
@@ -1276,7 +1277,7 @@ class StudentFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -1284,14 +1285,14 @@ class StudentFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(StudentProfile, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = StudentProfileSerializerU(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -1382,7 +1383,7 @@ class FormerStudentBonafideCreateView(APIView):
         data = request.data
 
 
-        print("data ",request.data)
+        debug_log("data ",request.data)
 
         school = schoolDetails.objects.filter(id=school_id,flag=True, is_active=True).first()
 
@@ -1419,7 +1420,7 @@ class FormerStudentBonafideCreateView(APIView):
             "former_student": former_student,
             "school": school,
             "trust": trust,
-            "date": date.today().strftime("%d-%m-%Y"),
+            "date": today_ist().strftime("%d-%m-%Y"),
         }
 
         html_string = render_to_string('former_bonafide.html', context)
@@ -1464,7 +1465,7 @@ class FormerStdBonafideFilterView(APIView):
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -1487,7 +1488,7 @@ class BonafideEntryFilterView(APIView):
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 
@@ -1511,7 +1512,7 @@ class ExamTimetableFilterView(APIView):
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 # ///////////////////////////////////////////////////////
 
@@ -1575,7 +1576,7 @@ class AssignRollNumberView(APIView):
         #     is_active=True
         # )
         for student in students:
-            print("students",student.first_name)
+            debug_log("students",student.first_name)
             # Roll number format with leading zeros (e.g., 001, 002, etc.)
             roll_number = str(roll_number_counter).zfill(3)
             student.roll_number = roll_number
@@ -1780,7 +1781,7 @@ class FoodLogCreateView(APIView):
 
                     )
                 else:
-                    print(f"No FCM token found for student ID {s_id}")
+                    debug_log(f"No FCM token found for student ID {s_id}")
 
             return Response(FoodLogSerializer(food_log).data, status=status.HTTP_201_CREATED)
 
@@ -1822,7 +1823,7 @@ class FoodLogUpdateView(APIView):
 
                     )
                 else:
-                    print(f"No FCM token found for student ID {s_id}")
+                    debug_log(f"No FCM token found for student ID {s_id}")
 
     
             return Response(FoodLogSerializer(updated_food_log).data)

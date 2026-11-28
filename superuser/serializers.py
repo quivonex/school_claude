@@ -36,6 +36,15 @@ class SuperAdminSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if self.instance is None and not attrs.get('password'):
             raise serializers.ValidationError({'password': ['This field is required.']})
+        # Batch 5: admin password rule (skipped when an old client echoes the stored hash back)
+        password = attrs.get('password')
+        if password and (self.instance is None or password != self.instance.password):
+            from django.core.exceptions import ValidationError as DjangoValidationError
+            from accounts.utils import validate_admin_password
+            try:
+                validate_admin_password(password)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError({'password': exc.messages})
         return attrs
 
     def create(self, validated_data):

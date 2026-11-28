@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, now_ist, safe_error, today_ist  # batch 5
 from accounts.utils import own_profile_id
 from collections import defaultdict
 from sqlite3 import IntegrityError
@@ -73,8 +74,8 @@ class AttendanceCreateView(APIView):
         except ValueError:
             return Response({'msg': 'Invalid date format', 'status': 'error'}, status=status.HTTP_400_BAD_REQUEST)
 
-        current_date = datetime.now().date()
-        current_time = datetime.now().strftime('%I:%M:%S %p')  # Get current time in 12-hour format
+        current_date = now_ist().date()
+        current_time = now_ist().strftime('%I:%M:%S %p')  # Get current time in 12-hour format
 
         # Ensure attendance can only be marked for today
         if provided_date != current_date:
@@ -149,7 +150,7 @@ class AttendanceCreateView(APIView):
                 return Response({'msg': 'Invalid data', 'status': 'error', 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
         except Exception as e:
-            return Response({'msg': 'Error processing image', 'error': str(e), 'status': 'error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'msg': 'Error processing image', 'error': safe_error(e), 'status': 'error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         
 class AttendanceUpdateView(APIView):
     parser_classes = (MultiPartParser, FormParser)
@@ -170,7 +171,7 @@ class AttendanceUpdateView(APIView):
         except ValueError:
             return Response({'msg': 'Invalid date format', 'status': 'error'}, status=status.HTTP_400_BAD_REQUEST)
 
-        current_date = datetime.now().date()
+        current_date = now_ist().date()
 
         # Ensure attendance can only be marked for today
         if provided_date != current_date:
@@ -248,7 +249,7 @@ class AttendanceUpdateView(APIView):
                 return Response({'msg': 'Invalid data', 'status': 'error', 'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
 
         except Exception as e:
-            return Response({'msg': 'Error processing image', 'error': str(e), 'status': 'error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response({'msg': 'Error processing image', 'error': safe_error(e), 'status': 'error'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class AttendanceRetrieveView(APIView):
@@ -474,7 +475,7 @@ class RetrieveAllTeacherAttendanceView(APIView):
         start_date = request.data.get('start_date')
         end_date = request.data.get('end_date')
         school_id = request.data.get('school_id')
-        today = date.today()
+        today = today_ist()
 
         # ✅ Check if school_id is provided
         if not school_id:
@@ -617,7 +618,7 @@ class RetrieveAllTeacherAttendanceView(APIView):
                         leave_status = leave_record.leave_type  # e.g., 'Sick'
                         short_code = LEAVE_SHORT_CODES.get(leave_status, leave_status)  # fallback to original if not found
                         attendance_details[day_key] = short_code
-                        print("attendance_details[day_key]",attendance_details[day_key])
+                        debug_log("attendance_details[day_key]",attendance_details[day_key])
                         found_leave = True
                         
 
@@ -646,7 +647,7 @@ class TeacherAttendaceFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -654,12 +655,12 @@ class TeacherAttendaceFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(TeacherAttendance, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = TeacherAttendanceSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 

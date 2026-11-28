@@ -69,6 +69,11 @@ class User(AbstractUser):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Batch 5: login lockout + "log out everywhere"
+    failed_login_attempts = models.PositiveSmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+    token_version = models.PositiveIntegerField(default=0)  # +1 = every issued token stops working
+
     objects = UserManager()
     REQUIRED_FIELDS = ['email']
 
@@ -106,3 +111,23 @@ class ProfileManager(models.Manager):
 
     def get_queryset(self):
         return super().get_queryset().select_related('user')
+
+
+class PasswordResetOTP(models.Model):
+    """Batch 5: one-time code e-mailed for "forgot password". Only a hash is stored."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='password_reset_otps')
+    code_hash = models.CharField(max_length=128)
+    sent_to = models.EmailField(max_length=255)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'accounts_password_reset_otp'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.user} - {self.created_at:%Y-%m-%d %H:%M}'
+

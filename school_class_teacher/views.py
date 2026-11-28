@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, safe_error  # batch 5
 from school_attendance.academic_year import current_year_label, year_variants
 from accounts.utils import audit_kwargs
 # ============================ IMPORTS ============================
@@ -9,7 +10,7 @@ from django.shortcuts import get_object_or_404
 from django.contrib.auth.hashers import check_password, make_password
 from rest_framework.permissions import AllowAny
 from accounts.models import User
-from accounts.utils import AuthError, authenticate, issue_tokens
+from accounts.utils import AuthError, SettingsScopedThrottle, authenticate, issue_tokens, locked_response
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -194,7 +195,7 @@ class TeacherProfileUpdateView(APIView):
                     }, status=status.HTTP_400_BAD_REQUEST)
                 
                 
-            print("request.data",request.data)
+            debug_log("request.data",request.data)
             serializer = TeacherProfileSerializer(teacher, data=request.data, partial=True)
             if serializer.is_valid():
                 serializer.save(**audit_kwargs(request, 'updated_by'))
@@ -284,7 +285,7 @@ class TeacherDocumentUploadView(APIView):
         if not id:
             return Response({"error": "id is required"}, status=status.HTTP_400_BAD_REQUEST)
 
-        print("files",request.FILES)
+        debug_log("files",request.FILES)
         try:
             teacher = teacherProfile.objects.get(id=id)
         except teacherProfile.DoesNotExist:
@@ -434,6 +435,8 @@ class TeacherLoginView(APIView):
     """
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [SettingsScopedThrottle]  # batch 5: 20 login attempts / min per IP
+    throttle_scope = 'login'
 
     def post(self, request):
         username = request.data.get("username")
@@ -448,6 +451,8 @@ class TeacherLoginView(APIView):
         try:
             user = authenticate(username, password, role=User.Role.TEACHER)
         except AuthError as exc:
+            if exc.code == AuthError.LOCKED:  # batch 5
+                return locked_response(exc)
             if exc.code == AuthError.USER_NOT_FOUND:
                 return Response(
                     {"error": "User with this Username does not exist"},
@@ -577,6 +582,8 @@ class StudentLoginView(APIView):
     """
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [SettingsScopedThrottle]  # batch 5: 20 login attempts / min per IP
+    throttle_scope = 'login'
 
     def post(self, request):
         username = request.data.get("username")
@@ -593,6 +600,8 @@ class StudentLoginView(APIView):
                 str(username).strip(), str(password).strip(), role=User.Role.STUDENT
             )
         except AuthError as exc:
+            if exc.code == AuthError.LOCKED:  # batch 5
+                return locked_response(exc)
             if exc.code == AuthError.INACTIVE:
                 return Response({"error": "Account is disabled"}, status=status.HTTP_403_FORBIDDEN)
             return Response({"error": "Invalid credentials"}, status=status.HTTP_401_UNAUTHORIZED)
@@ -699,7 +708,7 @@ class TeacherFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -707,14 +716,14 @@ class TeacherFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(teacherProfile, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = TeacherProfileSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 # ///////////////////////////////////////////////////////////////////////////
@@ -1017,7 +1026,7 @@ class TeacherPaymentPDFView(APIView):
     def post(self, request):
         teacher_id = request.data.get('teacher')
         month_str = request.data.get('month')  # "2025-04" expected
-        print("teacher_id",request.data)
+        debug_log("teacher_id",request.data)
         if not teacher_id or not month_str:
             return Response({
                 'msg': 'Teacher and month are required.',
@@ -1108,7 +1117,7 @@ class TeacherPaymentPDFView(APIView):
             school = schoolDetails.objects.first()
             school_serializer = schoolDetailsSerializer(school, context={'request': request})
             school_logo=school_serializer.data['school_logo']
-            print("school_logo",school_logo)
+            debug_log("school_logo",school_logo)
         except schoolDetails.DoesNotExist:
             school = None
 

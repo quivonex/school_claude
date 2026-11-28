@@ -156,8 +156,11 @@ DATABASES = {
 # The full list of public endpoints is in BATCH_2.md.
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        # Batch 5: JWT + revocation check (log out everywhere / password reset)
+        'accounts.utils.VersionedJWTAuthentication',
     ),
+    # Batch 5: unexpected crashes -> JSON 500 with a reference id (details only in the log)
+    'EXCEPTION_HANDLER': 'school_attendance.utils.api_exception_handler',
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
         # Batch 3: role table (accounts/access_policy.py) + school/self body checks
@@ -253,3 +256,46 @@ EMAIL_PORT = int(env('EMAIL_PORT', '587'))
 EMAIL_USE_TLS = env_bool('EMAIL_USE_TLS', True)
 EMAIL_HOST_USER = env('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', '')
+
+
+# ---------------------------------------------------------------------------
+# Batch 5: security settings
+# ---------------------------------------------------------------------------
+# Rate limits per IP (per user when logged in). Used by accounts.utils.SettingsScopedThrottle.
+API_THROTTLE_RATES = {
+    'login': env('THROTTLE_LOGIN', '20/min'),   # all login endpoints
+    'otp': env('THROTTLE_OTP', '10/min'),       # forgot / reset password, brochure OTP
+}
+# Login lockout: this many wrong passwords -> the username is locked for N minutes.
+LOGIN_MAX_FAILED = int(env('LOGIN_MAX_FAILED', '5'))
+LOGIN_LOCK_MINUTES = int(env('LOGIN_LOCK_MINUTES', '15'))
+# Forgot-password e-mail OTP
+OTP_LENGTH = 6
+OTP_TTL_MINUTES = int(env('OTP_TTL_MINUTES', '10'))
+OTP_MAX_PER_HOUR = int(env('OTP_MAX_PER_HOUR', '3'))
+OTP_MAX_ATTEMPTS = int(env('OTP_MAX_ATTEMPTS', '5'))
+DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'no-reply@localhost')
+
+# Cache (rate-limit counters). Per process for now; batch 8 switches to Redis.
+CACHES = {
+    'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'school-backend'},
+}
+
+# Logging: console. LOG_LEVEL=DEBUG shows the old print() output (masked).
+LOG_LEVEL = env('LOG_LEVEL', 'INFO').upper()
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'standard': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'standard'},
+    },
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+    'loggers': {
+        'school': {'handlers': ['console'], 'level': LOG_LEVEL, 'propagate': False},
+        'django.request': {'handlers': ['console'], 'level': 'ERROR', 'propagate': False},
+    },
+}
+

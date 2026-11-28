@@ -1,3 +1,7 @@
+import secrets
+from django.db.models import F
+from accounts.utils import SettingsScopedThrottle
+from school_attendance.utils import debug_log, safe_error  # batch 5
 from accounts.utils import is_admin
 from rest_framework.permissions import AllowAny
 from accounts.utils import OptionalJWTAuthentication
@@ -25,9 +29,9 @@ def send_email_with_attachment(subject, message, recipient_list, attachment_path
         if attachment_path and os.path.exists(attachment_path):
             email.attach_file(attachment_path)
         email.send()
-        print("Email sent successfully.")
+        debug_log("Email sent successfully.")
     except Exception as e:
-        print(f"Failed to send email: {e}")
+        debug_log(f"Failed to send email: {e}")
         raise
 
 
@@ -38,7 +42,7 @@ class AdmissionBrochureView(APIView):
     authentication_classes = [OptionalJWTAuthentication]
 
     def post(self, request):
-        print("broucher data",request.data)
+        debug_log("broucher data",request.data)
         school_id = request.data.get("school_id")
 
         if not school_id:
@@ -178,7 +182,7 @@ class AdminApprovalView(APIView):
             rejection_reason=rejection_reason
             
 
-        print("data",request.data)
+        debug_log("data",request.data)
         if not id:
             return Response(
                 {
@@ -288,7 +292,7 @@ class AdminApprovalListView(APIView):
         action = request.data.get("action")  # "approve" or "reject"
         rejection_reason = request.data.get("rejection_reason", "").strip()
 
-        print(" request.data", request.data)
+        debug_log(" request.data", request.data)
         if not ids or not isinstance(ids, list):
             return Response(
                 {
@@ -483,7 +487,7 @@ class AdmissionBrochureListView(APIView):
         # print("Request Data:", request.data)
 
         school_id= request.data.get("school_id")
-        print("school_id",school_id)
+        debug_log("school_id",school_id)
         brochures = AdmissionBrochure.objects.filter(school_id_id=school_id,is_active=True)
         serializer = AdmissionBrochureSerializer(brochures, many=True)
         return Response(
@@ -559,14 +563,14 @@ class AdmissionBrochureFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(AdmissionBrochure, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = AdmissionBrochureSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 # ///////////////////////////////////////////////////////////////////////////////////////
 
@@ -657,8 +661,8 @@ class UpdatePaymentListAPIView(APIView):
     def post(self, request):
         payments_data = request.data.get("payments", [])  # expecting a list of dicts
 
-        print("request",request.data)
-        print("payments_data",payments_data)
+        debug_log("request",request.data)
+        debug_log("payments_data",payments_data)
         if not isinstance(payments_data, list) or not payments_data:
             return Response(
                 {"status": "error", "message": "A non-empty list of payments is required under 'payments'.", "data": None},
@@ -847,10 +851,23 @@ from django.utils import timezone
 from django.core.mail import send_mail
 import random
 
+def check_email_otp(email, otp):
+    """Batch 5: latest unverified code for the e-mail; wrong tries are counted (max OTP_MAX_ATTEMPTS)."""
+    latest = EmailOTP.objects.filter(email=email, is_verified=False).order_by('-created_at', '-id').first()
+    if latest is None or latest.attempts >= settings.OTP_MAX_ATTEMPTS:
+        raise EmailOTP.DoesNotExist('Invalid OTP')
+    if not secrets.compare_digest(str(latest.otp), str(otp or '').strip()):
+        EmailOTP.objects.filter(pk=latest.pk).update(attempts=F('attempts') + 1)
+        raise EmailOTP.DoesNotExist('Invalid OTP')
+    return latest
+
+
 class SendOTPView(APIView):
     # Public endpoint (no login needed) - see BATCH_2.md
     permission_classes = [AllowAny]
     authentication_classes = [OptionalJWTAuthentication]
+    throttle_classes = [SettingsScopedThrottle]  # batch 5
+    throttle_scope = 'otp'
 
     def post(self, request):
         email = request.data.get('email')
@@ -859,11 +876,15 @@ class SendOTPView(APIView):
 
         recipient_list = []
         recipient_list.append(email)
-        # Delete all previous OTPs for this email
-        EmailOTP.objects.filter(email=email).delete()
+        # Batch 5: at most OTP_MAX_PER_HOUR codes per e-mail per hour; older codes stop working
+        since = timezone.now() - timedelta(hours=1)
+        if EmailOTP.objects.filter(email=email, created_at__gte=since).count() >= settings.OTP_MAX_PER_HOUR:
+            return Response({'error': 'Too many OTP requests. Try again later.'}, status=429)
+        EmailOTP.objects.filter(email=email, created_at__lt=since).delete()
+        EmailOTP.objects.filter(email=email, is_verified=False).update(attempts=settings.OTP_MAX_ATTEMPTS)
 
-        # Create new OTP
-        otp = str(random.randint(100000, 999999))
+        # Create new OTP (secure random)
+        otp = f"{secrets.randbelow(10 ** 6):06d}"
         EmailOTP.objects.create(email=email, otp=otp, is_verified=False)
 
         subject='Your OTP Code'
@@ -912,14 +933,16 @@ class VerifyOTPView(APIView):
     # Public endpoint (no login needed) - see BATCH_2.md
     permission_classes = [AllowAny]
     authentication_classes = [OptionalJWTAuthentication]
+    throttle_classes = [SettingsScopedThrottle]  # batch 5
+    throttle_scope = 'otp'
 
     def post(self, request):
         email = request.data.get('email')
         otp = request.data.get('otp')
-        print("otp", otp)
+        debug_log("otp", otp)
 
         try:
-            otp_obj = EmailOTP.objects.get(email=email, otp=otp, is_verified=False)
+            otp_obj = check_email_otp(email, otp)  # batch 5: max OTP_MAX_ATTEMPTS wrong tries
 
             # Check expiry (5 minutes)
             now = timezone.now()

@@ -12,8 +12,10 @@ from django.apps import apps
 from django.contrib.auth.models import update_last_login
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from django.db.models import F
 from rest_framework.exceptions import AuthenticationFailed, ParseError, UnsupportedMediaType
 from rest_framework.permissions import BasePermission
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -43,6 +45,7 @@ class AuthError(Exception):
     INVALID_PASSWORD = 'invalid_password'
     INACTIVE = 'inactive'
     INVALID_TOKEN = 'invalid_token'
+    LOCKED = 'locked'  # batch 5: too many wrong passwords
 
     def __init__(self, code, message=''):
         self.code = code
@@ -129,10 +132,31 @@ def authenticate(username, password, role=None):
     user = qs.first()
     if user is None:
         raise AuthError(AuthError.USER_NOT_FOUND, 'User not found.')
+
+    # Batch 5: lockout after LOGIN_MAX_FAILED wrong passwords (even a right password is refused while locked)
+    from django.conf import settings
+    from django.utils import timezone
+    now = timezone.now()
+    if user.locked_until and user.locked_until > now:
+        minutes = max(1, int((user.locked_until - now).total_seconds() // 60) + 1)
+        raise AuthError(AuthError.LOCKED, f'Too many failed attempts. Try again in {minutes} minute(s).')
     if not user.check_password(str(password)):
+        user.failed_login_attempts += 1
+        fields = ['failed_login_attempts']
+        if user.failed_login_attempts >= settings.LOGIN_MAX_FAILED:
+            user.locked_until = now + timezone.timedelta(minutes=settings.LOGIN_LOCK_MINUTES)
+            user.failed_login_attempts = 0
+            fields.append('locked_until')
+            User.objects.filter(pk=user.pk).update(**{f: getattr(user, f) for f in fields})
+            raise AuthError(AuthError.LOCKED, f'Too many failed attempts. Try again in '
+                                              f'{settings.LOGIN_LOCK_MINUTES} minute(s).')
+        User.objects.filter(pk=user.pk).update(**{f: getattr(user, f) for f in fields})
         raise AuthError(AuthError.INVALID_PASSWORD, 'Invalid credentials.')
     if not user.is_active:
         raise AuthError(AuthError.INACTIVE, 'This account is disabled.')
+    if user.failed_login_attempts or user.locked_until:
+        User.objects.filter(pk=user.pk).update(failed_login_attempts=0, locked_until=None)
+        user.failed_login_attempts, user.locked_until = 0, None
     update_last_login(None, user)
     return user
 
@@ -143,6 +167,7 @@ def issue_tokens(user):
     refresh['username'] = user.username
     refresh['school_id'] = user.school_id
     refresh['profile_id'] = getattr(user.profile, 'pk', None)
+    refresh['tv'] = user.token_version  # batch 5: bumping token_version revokes this token
     return {'access_token': str(refresh.access_token), 'refresh_token': str(refresh)}
 
 
@@ -187,7 +212,20 @@ class IsSuperAdminOrSchoolAdmin(HasRole):
 # ---------------------------------------------------------------------------
 # Batch 2: public endpoints + acting user from the token
 # ---------------------------------------------------------------------------
-class OptionalJWTAuthentication(JWTAuthentication):
+class VersionedJWTAuthentication(JWTAuthentication):
+    """
+    Batch 5 default authentication: a token is refused once the user's
+    token_version changed (log out everywhere, password reset, admin reset).
+    """
+
+    def get_user(self, validated_token):
+        user = super().get_user(validated_token)
+        if validated_token.get('tv', 0) != user.token_version:
+            raise AuthenticationFailed('Token has been revoked. Please log in again.', code='token_revoked')
+        return user
+
+
+class OptionalJWTAuthentication(VersionedJWTAuthentication):
     """
     Used on PUBLIC endpoints together with permission_classes = [AllowAny]:
     a valid token still sets request.user, but a missing, expired or invalid
@@ -401,3 +439,43 @@ class SchoolScopeMiddleware:
             response._is_rendered = False
             response.render()
             return response
+
+
+# ---------------------------------------------------------------------------
+# Batch 5: token revocation, rate limits, admin password rule, lockout reply
+# ---------------------------------------------------------------------------
+def revoke_all_tokens(user):
+    """Log the user out everywhere: every access + refresh token stops working."""
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+    User.objects.filter(pk=user.pk).update(token_version=F('token_version') + 1)
+    user.refresh_from_db(fields=['token_version'])
+    for token in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=token)
+
+
+class SettingsScopedThrottle(ScopedRateThrottle):
+    """
+    Rate limit per IP (or per user when logged in). Rates come from
+    settings.API_THROTTLE_RATES at request time, e.g. {'login': '20/min', 'otp': '10/min'}.
+    Use in a view:  throttle_classes = [SettingsScopedThrottle]; throttle_scope = 'login'
+    """
+
+    def get_rate(self):
+        from django.conf import settings
+        return getattr(settings, 'API_THROTTLE_RATES', {}).get(self.scope)
+
+
+def validate_admin_password(password):
+    """Batch 5: ADMIN / SUPERADMIN passwords: at least 8 characters with letters and numbers."""
+    password = password or ''
+    if len(password) < 8 or not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        raise DjangoValidationError('Admin passwords need at least 8 characters, including letters and numbers.')
+
+
+def locked_response(exc):
+    from rest_framework import status
+    from rest_framework.response import Response
+    return Response({'status': 'error', 'msg': exc.message, 'error': 'account_locked'},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS)
+

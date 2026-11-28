@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, now_ist, safe_error  # batch 5
 from school_attendance.academic_year import find_classroom
 from django.forms import ValidationError
 from django.shortcuts import get_object_or_404, render
@@ -16,7 +17,7 @@ class CreateExamMasterView(APIView):
 
     def post(self, request):
         try:
-            print("data",request.data)
+            debug_log("data",request.data)
             serializer = ExammasterSerializer(data=request.data)
             if serializer.is_valid():
                 serializer.save()
@@ -34,7 +35,7 @@ class CreateExamMasterView(APIView):
             return Response({
                 "msg": "An error occurred while creating ExamMaster.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 from rest_framework.views import APIView
@@ -48,7 +49,7 @@ class UpdateExamMasterView(APIView):
 
     def post(self, request):
         try:
-            print("data",request.data)
+            debug_log("data",request.data)
             exam_id = request.data.get("id")
             if not exam_id:
                 return Response({
@@ -83,7 +84,7 @@ class UpdateExamMasterView(APIView):
             return Response({
                 "msg": "An error occurred while updating ExamMaster.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 from rest_framework.views import APIView
@@ -122,7 +123,7 @@ class ListActiveExamMastersView(APIView):
             return Response({
                 "msg": "An error occurred while retrieving active ExamMasters.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -160,7 +161,7 @@ class RetrieveExamMasterView(APIView):
             return Response({
                 "msg": "An error occurred while retrieving ExamMaster.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -715,7 +716,7 @@ class MarksheetView(APIView):
             return Response({
                 "msg": "Error generating marksheet.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -729,7 +730,7 @@ class MarksheetTableView(APIView):
     def post(self, request):
         try:
 
-            print("data",request.data)
+            debug_log("data",request.data)
             standard = request.data.get("standard")
             division = request.data.get("division")
             # year=request.data.get("year")
@@ -737,7 +738,7 @@ class MarksheetTableView(APIView):
             Term_Exam=request.data.get("Term_Exam")
 
             
-            print("Subject",Subject)
+            debug_log("Subject",Subject)
             marks_entries_data = []
             if not standard or not division:
                 return Response({
@@ -757,7 +758,7 @@ class MarksheetTableView(APIView):
         
                         
             for student in students:
-                print(student.last_name)  # or any other field like student.id, student.roll_no, etc.
+                debug_log(student.last_name)  # or any other field like student.id, student.roll_no, etc.
                 marks_entries = MarksEntry.objects.filter(student=student,subject_id=Subject,is_active=True)
                 MarksEntry_serializer = MarksEntrySerializer(marks_entries, many=True)
         
@@ -824,7 +825,7 @@ class MarksheetTableView(APIView):
             return Response({
                 "msg": "Error generating marksheet.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -879,7 +880,7 @@ class MarksBulkEntryView(APIView):
                 if denied:
                     return Response({"msg": denied, "status": "error"}, status=status.HTTP_403_FORBIDDEN)
             
-            print("data",data)
+            debug_log("data",data)
             for entry in data:
                 student_id = entry["student_id"]
                 for subject_marks in entry["subjects"]:
@@ -907,7 +908,7 @@ class MarksBulkEntryView(APIView):
             return Response({
                 "msg": "Something went wrong.",
                 "status": "error",
-                "error_details": str(e)
+                "error_details": safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1033,11 +1034,11 @@ class StudentMarksheetPdfView(APIView):
        
         percentage = round((grand_total / max_Gtotal) * 100, ) if max_grand_total else 0
 
-        print("student.roll_number",student)
-        print("(grand_total / max_Gtotal",grand_total , max_Gtotal)
-        print("school logo",company_logo_url)
-        print("subject_totals",subject_totals)
-        print("marks_by_subject",marks_by_subject)
+        debug_log("student.roll_number",student)
+        debug_log("(grand_total / max_Gtotal",grand_total , max_Gtotal)
+        debug_log("school logo",company_logo_url)
+        debug_log("subject_totals",subject_totals)
+        debug_log("marks_by_subject",marks_by_subject)
         
         context = {
             'subject_totals': subject_totals,
@@ -1053,8 +1054,8 @@ class StudentMarksheetPdfView(APIView):
             'exam_sub':exam_sub,
             # 'marks_matrix': 'marks_matrix',
             'marks_by_subject': marks_by_subject, 
-            'generated_date': datetime.now().strftime('%d-%m-%Y'),
-            'generated_time': datetime.now().strftime('%I:%M %p'),
+            'generated_date': now_ist().strftime('%d-%m-%Y'),
+            'generated_time': now_ist().strftime('%I:%M %p'),
         }
 
         # Render HTML
@@ -1148,7 +1149,7 @@ class TestGenerateMarksheetPdfView(APIView):
                 html_content = html_content.replace('{{student.division }}', str(student.division))
                 html_content = html_content.replace('{{ student.roll_number }}', str(student.roll_number))
                 html_content = html_content.replace('{{ exam.name }}', exam.name)
-                html_content = html_content.replace('{{ generated_date }}', datetime.now().strftime('%d-%m-%Y'))
+                html_content = html_content.replace('{{ generated_date }}', now_ist().strftime('%d-%m-%Y'))
 
                 # Optionally loop through marks and inject dynamic content
                 for mark in marks:
@@ -1173,7 +1174,7 @@ class TestGenerateMarksheetPdfView(APIView):
             except json.JSONDecodeError:
                 return JsonResponse({'error': 'Invalid JSON'}, status=400)
             except Exception as e:
-                return JsonResponse({'error': str(e)}, status=500)
+                return JsonResponse({'error': safe_error(e)}, status=500)
 
         return JsonResponse({'error': 'Invalid request method'}, status=405)
 
@@ -1490,7 +1491,7 @@ class ExamSubjectretriveBySubView(APIView):
             return Response({
                 'status': False,
                 'msg': 'An error occurred while retrieving exam subjects',
-                'error': str(e)
+                'error': safe_error(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
@@ -1499,7 +1500,7 @@ class ExamTimetableFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("filter",filters)
+            debug_log("filter",filters)
 
             if not isinstance(filters, dict):
                 raise ValidationError("Filters must be a dictionary.")
@@ -1513,7 +1514,7 @@ class ExamTimetableFilterView(APIView):
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
 
 # =====================================================================================

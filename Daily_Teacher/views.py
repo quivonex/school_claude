@@ -1,3 +1,4 @@
+from school_attendance.utils import debug_log, now_ist, safe_error  # batch 5
 from django.forms import ValidationError
 from django.shortcuts import get_object_or_404, render
 from rest_framework.views import APIView
@@ -15,7 +16,7 @@ from .serializers import LectureDescriptionSerializer, DailyTeacherSerializer
 class DailyTeacherCreateUpdate(APIView):
     def post(self, request):
         data = request.data.copy()
-        print("descss",data)
+        debug_log("descss",data)
         lec_data = data.pop('lec_descriptions', [])
 
         dt_id = data.get('id')
@@ -239,7 +240,7 @@ class DailyTeacherRetrieveByDateReport(APIView):
             return Response({
                 'status': False,
                 'msg': 'Invalid date format in data',
-                'error': str(e)
+                'error': safe_error(e)
             }, status=status.HTTP_400_BAD_REQUEST)
         
         teacher = serializer.data.get('teacher')
@@ -250,15 +251,15 @@ class DailyTeacherRetrieveByDateReport(APIView):
             middle_initial = teacher_data.middel_name[0] if teacher_data.middel_name else ''
 
             teacher_name = f"{last_name} {first_initial}. {middle_initial}."
-            print("teacher_data",teacher_name)
+            debug_log("teacher_data",teacher_name)
         except Exception as e:
             return Response({
                 'status': False,
                 'msg': 'Invalid teacher in pdf',
-                'error': str(e)
+                'error': safe_error(e)
             }, status=status.HTTP_400_BAD_REQUEST)
         
-        print("teacher",teacher)
+        debug_log("teacher",teacher)
         # teacher_name=
         # Prepare context
         context = {
@@ -270,8 +271,8 @@ class DailyTeacherRetrieveByDateReport(APIView):
             'day_name':day_name,
             'date':today_date_marathi,
             'teacher_name':teacher_name,
-            'generated_date': datetime.now().strftime('%d-%m-%Y'),
-            'generated_time': datetime.now().strftime('%I:%M %p'),
+            'generated_date': now_ist().strftime('%d-%m-%Y'),
+            'generated_time': now_ist().strftime('%I:%M %p'),
         }
 
         # Render the HTML template
@@ -363,7 +364,7 @@ class DailyTeacherFilterView(APIView):
         try:
             # Extract filters from the request body
             filters = request.data.get("filters", {})
-            print("Applied Filters:", filters)
+            debug_log("Applied Filters:", filters)
             
 
             if not isinstance(filters, dict):
@@ -371,12 +372,12 @@ class DailyTeacherFilterView(APIView):
 
             # Apply dynamic filters
             queryset = apply_filters(DailyTeacher, filters)
-            print("Result Count:", queryset.count())
+            debug_log("Result Count:", queryset.count())
 
             # Serialize the filtered data
             serializer = DailyTeacherSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
-            return Response({"success": False, "error": str(e)}, status=400)
+            return Response({"success": False, "error": safe_error(e)}, status=400)
 
