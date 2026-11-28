@@ -19,6 +19,8 @@ from django.db.models.fields.files import FieldFile
 logger = logging.getLogger('school')
 
 FULL_VIEW_ROLES = ('SUPERADMIN', 'ADMIN')
+LOGIN_PATHS = ('auth/login/', 'superadmin/login/', 'school/adm_login/', 'teacher_profile/teacher_login/',
+               'teacher_profile/Student_login/', 'staff/staff/login/', 'school_bus/driver_login/')
 
 
 def client_ip(request):
@@ -65,11 +67,18 @@ class AuditLogMiddleware:
         if not (user and user.is_authenticated):
             user = None
         username = user.username if user else ''
-        if user is None and drf_request is not None and 'login' in request.path:
-            try:  # who tried to log in (the password is never read)
+        if drf_request is not None and request.path.endswith(LOGIN_PATHS):
+            # A login row belongs to the account logging in (not to a token the client
+            # still sends). Failed login: only the username tried. The password is never read.
+            try:
                 username = str(drf_request.data.get('username') or '')
             except Exception:  # noqa: BLE001
                 username = ''
+            user = None
+            if username and response.status_code < 400:
+                from .models import User
+
+                user = User.objects.filter(username=username).first()
         run_task(write_audit_log_task, {
             'user_id': user.pk if user else None,
             'username': username[:150],
