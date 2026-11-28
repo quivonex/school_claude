@@ -1,3 +1,4 @@
+from accounts.models import ProfileManager
 from django.db import models
 from django.conf import settings
 from django.core.validators import RegexValidator
@@ -99,6 +100,7 @@ class teacherProfile(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
         related_name='teacher_profile',
     )
+    objects = ProfileManager()  # batch 3: joins user (no extra query for username)
 
     
     aadhar_card = models.ImageField(upload_to='teacher_documents/aadhar_card/', blank=True, null=True)

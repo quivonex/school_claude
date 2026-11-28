@@ -109,6 +109,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Batch 3: drops other schools' rows from replies; rolls back + 403 for writes that touch another school
+    'accounts.utils.SchoolScopeMiddleware',
 ]
 
 ROOT_URLCONF = 'school_attendance.urls'
@@ -158,6 +160,8 @@ REST_FRAMEWORK = {
     ),
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
+        # Batch 3: role table (accounts/access_policy.py) + school/self body checks
+        'accounts.utils.RolePolicyPermission',
     ),
 }
 

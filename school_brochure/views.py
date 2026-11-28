@@ -1,3 +1,4 @@
+from accounts.utils import is_admin
 from rest_framework.permissions import AllowAny
 from accounts.utils import OptionalJWTAuthentication
 from django.forms import ValidationError
@@ -577,6 +578,10 @@ class CreatePaymentAPIView(APIView):
     authentication_classes = [OptionalJWTAuthentication]
 
     def post(self, request):
+        # Batch 3: only an admin may mark a payment Completed (parents can still submit payments)
+        if str(request.data.get('payment_status', '')).strip().lower() == 'completed' and not is_admin(request):
+            return Response({"error": "Only an admin can mark a payment as Completed."},
+                            status=status.HTTP_403_FORBIDDEN)
         school_id = request.data.get('school_id')
         broucher = request.data.get('broucher')
         if not school_id:
@@ -611,6 +616,10 @@ class UpdatePaymentAPIView(APIView):
     authentication_classes = [OptionalJWTAuthentication]
 
     def post(self, request):
+        # Batch 3: only an admin may mark a payment Completed (parents can still submit payments)
+        if str(request.data.get('payment_status', '')).strip().lower() == 'completed' and not is_admin(request):
+            return Response({"error": "Only an admin can mark a payment as Completed."},
+                            status=status.HTTP_403_FORBIDDEN)
         school_id = request.data.get('school')
         payment_id = request.data.get('id')
         broucher = request.data.get('broucher')

@@ -835,11 +835,43 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 
+def teacher_marks_denied(teacher, marks_data):
+    """
+    Batch 3: a teacher may enter marks only as the CLASS teacher of the student's
+    classroom or as the SUBJECT teacher of that subject in that classroom
+    (school_homework.TeacherSubjectDetails). Returns an error message or None.
+    """
+    from school_homework.models import TeacherSubjectDetails
+    from student_profile.models import StudentProfile
+
+    for entry in marks_data or []:
+        student = StudentProfile.objects.filter(id=entry.get("student_id")).select_related("classroom").first()
+        if student is None:
+            continue  # the normal flow below reports unknown students
+        classroom = student.classroom
+        if classroom is not None and classroom.class_teacher_id == teacher.id:
+            continue
+        for subject_marks in entry.get("subjects", []):
+            allowed = TeacherSubjectDetails.objects.filter(
+                teacher=teacher, subject_id=subject_marks.get("subject_id"),
+                classroom=classroom, is_active=True,
+            ).exists()
+            if not allowed:
+                return (f"Only the class teacher or the subject teacher can enter marks "
+                        f"(student {student.id}, subject {subject_marks.get('subject_id')}).")
+    return None
+
+
 class MarksBulkEntryView(APIView):
     def post(self, request):
         try:
             exam_id = request.data.get("exam_id")
             data = request.data.get("marks_data")  # this should be a list of student + subject marks
+
+            if request.user.role == "TEACHER":
+                denied = teacher_marks_denied(request.user.profile, data)
+                if denied:
+                    return Response({"msg": denied, "status": "error"}, status=status.HTTP_403_FORBIDDEN)
             
             print("data",data)
             for entry in data:

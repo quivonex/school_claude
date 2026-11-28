@@ -95,3 +95,14 @@ class User(AbstractUser):
             'DRIVER': 'driver_profile',
         }.get(self.role)
         return self if attr is None else getattr(self, attr, None)
+
+
+class ProfileManager(models.Manager):
+    """
+    Default manager for teacher/student/staff/driver profiles: always joins the
+    login row, so `profile.username` in list APIs costs no extra query per row.
+    (No migration needed: managers are not stored in the database.)
+    """
+
+    def get_queryset(self):
+        return super().get_queryset().select_related('user')

@@ -12,7 +12,7 @@ from django.apps import apps
 from django.contrib.auth.models import update_last_login
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed, ParseError, UnsupportedMediaType
 from rest_framework.permissions import BasePermission
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
@@ -229,3 +229,175 @@ def audit_kwargs(request, *fields):
 def is_admin(request):
     user = getattr(request, 'user', None)
     return bool(user and user.is_authenticated and user.role in ('ADMIN', 'SUPERADMIN'))
+
+
+# ---------------------------------------------------------------------------
+# Batch 3: role table + school / self scoping
+# ---------------------------------------------------------------------------
+SCHOOL_KEYS = ('school', 'school_id')
+SELF_KEYS = {  # role -> body/response keys that must hold the caller's OWN profile id
+    'STUDENT': ('student', 'student_id', 'student_user'),
+    'DRIVER': ('driver', 'driver_id'),
+}
+TEACHER_KEYS = ('teacher', 'teacher_id', 'teacher_user')
+
+
+def _ids(value):
+    """Ids found in a body/response value: 5, "5", {"id": 5}, [5, 6] ... Non-ids are ignored."""
+    if isinstance(value, bool) or value is None:
+        return []
+    if isinstance(value, int):
+        return [value]
+    if isinstance(value, str):
+        return [int(value)] if value.strip().isdigit() else []
+    if isinstance(value, dict):
+        return _ids(value.get('id'))
+    if isinstance(value, (list, tuple)):
+        return [i for v in value for i in _ids(v)]
+    return []
+
+
+def _body_value(data, key):
+    if hasattr(data, 'getlist'):  # QueryDict (form / multipart)
+        values = data.getlist(key)
+        return values if len(values) > 1 else (values[0] if values else None)
+    return data.get(key) if isinstance(data, dict) else None
+
+
+def _body_mismatch(data, keys, allowed_id):
+    """True if any of `keys` in the body holds an id other than `allowed_id`."""
+    for key in keys:
+        ids = _ids(_body_value(data, key))
+        if ids and any(i != allowed_id for i in ids):
+            return True
+    return False
+
+
+class RolePolicyPermission(BasePermission):
+    """
+    Default permission (settings.py). For the requested URL it:
+      1. checks the caller's role against accounts/access_policy.py
+      2. refuses a body that names another school (school / school_id)
+      3. refuses a student/driver body that names another student/driver
+      4. refuses a teacher sending another teacher's id on teacher-write endpoints
+    SUPERADMIN always passes.
+    """
+
+    def has_permission(self, request, view):
+        from .access_policy import POLICY, SCHOOL_ID_KEYS_BY_URL, TEACHER_SELF_URLS
+
+        user = request.user
+        if not (user and user.is_authenticated):
+            return False
+        if user.role == 'SUPERADMIN':
+            return True
+
+        route = request.resolver_match.route if request.resolver_match else None
+        roles = POLICY.get(route)
+        if roles is None:
+            self.message = 'This endpoint is not in the access policy.'
+            return False
+        if user.role not in roles:
+            self.message = 'Your role is not allowed to use this endpoint.'
+            return False
+
+        try:
+            data = request.data
+        except (ParseError, UnsupportedMediaType):
+            data = {}  # the view reports the bad body itself, as before
+        if user.school_id:
+            keys = SCHOOL_KEYS + SCHOOL_ID_KEYS_BY_URL.get(route, ())
+            if _body_mismatch(data, keys, user.school_id):
+                self.message = "You do not have access to another school's data."
+                return False
+
+        own_id = getattr(user.profile, 'pk', None)
+        if user.role in SELF_KEYS and _body_mismatch(data, SELF_KEYS[user.role], own_id):
+            self.message = 'You can only access your own records.'
+            return False
+        if user.role == 'TEACHER' and route in TEACHER_SELF_URLS and _body_mismatch(data, TEACHER_KEYS, own_id):
+            self.message = 'You can only change your own records.'
+            return False
+        return True
+
+
+_DROP = object()
+
+
+def _scrub(obj, school_id, self_keys, own_id):
+    """
+    Remove list items that belong to another school (or, for students/drivers,
+    to another student/driver). Returns _DROP if `obj` itself is foreign.
+    """
+    if isinstance(obj, dict):
+        for key in SCHOOL_KEYS:
+            ids = _ids(obj.get(key)) if school_id else []
+            if ids and school_id not in ids:
+                return _DROP
+        for key in self_keys:
+            ids = _ids(obj.get(key))
+            if ids and own_id not in ids:
+                return _DROP
+        cleaned = {}
+        for key, value in obj.items():
+            value = _scrub(value, school_id, self_keys, own_id)
+            if value is _DROP:
+                return _DROP  # a foreign object nested inside a single record
+            cleaned[key] = value
+        return cleaned
+    if isinstance(obj, list):
+        return [item for item in (_scrub(v, school_id, self_keys, own_id) for v in obj) if item is not _DROP]
+    return obj
+
+
+class SchoolScopeMiddleware:
+    """
+    Safety net after the view runs (settings.MIDDLEWARE). If the response holds
+    records of ANOTHER school (or, for students/drivers, another student/driver):
+      - the request wrote to the database -> everything it wrote is rolled back
+        and the caller gets 403 (e.g. updating another school's classroom by id)
+      - read-only request                 -> those records are removed from the
+        response (lists keep only the caller's own school rows)
+    SUPERADMIN, anonymous (public) requests and error responses are not touched.
+    Each request runs inside a database transaction so the rollback is possible.
+    """
+
+    WRITE_SQL = ('INSERT', 'UPDATE', 'DELETE')
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from django.db import connection, transaction
+        from django.http import JsonResponse
+
+        writes = []
+
+        def track_writes(execute, sql, params, many, context):
+            if sql.lstrip()[:6].upper() in self.WRITE_SQL:
+                writes.append(True)
+            return execute(sql, params, many, context)
+
+        with transaction.atomic(), connection.execute_wrapper(track_writes):
+            response = self.get_response(request)
+            user = getattr(request, 'user', None)
+            data = getattr(response, 'data', None)
+            if (data is None or not 200 <= response.status_code < 300 or user is None
+                    or not user.is_authenticated or user.role == 'SUPERADMIN'):
+                return response
+
+            self_keys = SELF_KEYS.get(user.role, ())
+            own_id = getattr(user.profile, 'pk', None) if self_keys else None
+            if not user.school_id and not self_keys:
+                return response
+
+            cleaned = _scrub(data, user.school_id, self_keys, own_id)
+            if cleaned == data:
+                return response
+            if writes or cleaned is _DROP:
+                transaction.set_rollback(True)
+                return JsonResponse({'detail': 'You do not have access to this record.'}, status=403)
+            response.data = cleaned
+            response._is_rendered = False
+            response.render()
+            return response

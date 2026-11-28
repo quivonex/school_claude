@@ -129,3 +129,23 @@ class BaseAPITestCase(APITestCase):
         elif isinstance(data, (list, tuple)):
             for item in data:
                 self.assertNoPassword(item)
+
+
+def make_student(school, username='stud1', password='Stud@12345', classroom=None, aadhar='111122223333', **extra):
+    """A student profile with its login account (ORM, like the create API does)."""
+    from accounts.utils import create_account
+    from student_profile.models import StudentProfile
+
+    user = create_account(role=User.Role.STUDENT, username=username, password=password, school=school,
+                          first_name='Stu', last_name='Dent')
+    return StudentProfile.objects.create(school=school, classroom=classroom, user=user, first_name='Stu',
+                                         last_name='Dent', aadhar_card_number=aadhar, **extra)
+
+
+def make_driver(school, username='drv1', password='Drive@12345'):
+    from accounts.utils import create_account
+    from bus.models import Driver
+
+    user = create_account(role=User.Role.DRIVER, username=username, password=password, school=school,
+                          first_name='Raju')
+    return Driver.objects.create(school=school, name='Raju', phone='9000000000', license_number='L1', user=user)

@@ -1,3 +1,4 @@
+from accounts.models import ProfileManager
 import datetime
 from django.db import models
 from django.conf import settings
@@ -50,6 +51,7 @@ class Driver(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='driver_profile',
     )
+    objects = ProfileManager()  # batch 3: joins user (no extra query for username)
     # assigned_bus = models.ForeignKey(Bus, on_delete=models.SET_NULL, null=True, blank=True, related_name="driver")
     assigned_buses = models.ManyToManyField('Bus', related_name='drivers', blank=True)  # Changed to M2M
     created_at = models.DateTimeField(auto_now_add=True,null=True, blank=True,)

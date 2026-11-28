@@ -1,3 +1,4 @@
+from accounts.models import ProfileManager
 from django.db import models
 from django.conf import settings
 from django.core.validators import RegexValidator, EmailValidator
@@ -115,6 +116,7 @@ class StudentProfile(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
         related_name='student_profile',
     )
+    objects = ProfileManager()  # batch 3: joins user (no extra query for username)
     roll_number = models.CharField(max_length=10, blank=False, default="")
 
 
