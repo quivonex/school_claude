@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 from django.utils.timezone import now
 from datetime import datetime
@@ -24,6 +25,15 @@ class StudentAttendance(models.Model):
 
     def __str__(self):
         return f"{self.student.first_name} {self.student.last_name} - {self.date} (In: {self.in_time}, Out: {self.out_time})"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
+    class Meta:
+        indexes = [  # batch 6
+            models.Index(fields=["student", "date"]),
+            models.Index(fields=["school", "date"]),
+        ]
 
 
 # 

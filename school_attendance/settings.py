@@ -109,6 +109,9 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Batch 6: opt-in pagination (page / page_size). Listed BEFORE SchoolScopeMiddleware so it
+    # sees the reply after other schools' rows were removed.
+    'school_attendance.utils.OptInPaginationMiddleware',
     # Batch 3: drops other schools' rows from replies; rolls back + 403 for writes that touch another school
     'accounts.utils.SchoolScopeMiddleware',
 ]

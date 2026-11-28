@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 
 from accounts.models import RoleUserManager
@@ -61,6 +62,9 @@ class TeacherReportingRequest(models.Model):
     def __str__(self):
         return f"{self.teacher.first_name} {self.teacher.last_name} - {self.status}"
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 # ///////////////////////////////////////////////////////////////////////////////////////////
 
@@ -92,6 +96,9 @@ class Cast(models.Model):
     updated_at = models.DateTimeField(auto_now_add=True)
     flag = models.BooleanField(default=True)
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 class Religion(models.Model):
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, related_name='school_religion')
@@ -100,6 +107,9 @@ class Religion(models.Model):
     is_active = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now_add=True)
     flag = models.BooleanField(default=True)
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 
@@ -110,3 +120,6 @@ class Category(models.Model):
     is_active = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now_add=True)
     flag = models.BooleanField(default=True)
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)

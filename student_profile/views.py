@@ -1860,7 +1860,7 @@ from django.db import transaction
 from django.utils import timezone as dj_timezone
 
 from accounts.utils import is_admin
-from school_attendance.academic_year import same_year
+from school_attendance.academic_year import normalize_year, same_year
 from .models import StudentEnrollment
 from .serializers import StudentEnrollmentSerializer
 
@@ -1875,6 +1875,7 @@ ROLL_SORT_KEYS = {  # same choices as GenerateRollNumberView
 def record_enrollment(student, classroom, status_value, user=None, academic_year=None, remarks=""):
     """Create/update the student's class-history row for one academic year."""
     year = academic_year or (classroom.academic_year if classroom else "") or student.academic_year or ""
+    year = normalize_year(year)  # batch 6: the stored format
     if not year:
         return None
     enrollment, _ = StudentEnrollment.objects.update_or_create(
@@ -1940,8 +1941,9 @@ class PromoteStudentsView(APIView):
         if not from_id or not to_id:
             return Response({"status": "error", "msg": "from_classroom and to_classroom are required."},
                             status=status.HTTP_400_BAD_REQUEST)
-        from_class = Classroom.objects.filter(id=from_id).first()
-        to_class = Classroom.objects.filter(id=to_id).first()
+        # all_objects: look the classes up unscoped so another school's class gets a clear 403 below
+        from_class = Classroom.all_objects.filter(id=from_id).first()
+        to_class = Classroom.all_objects.filter(id=to_id).first()
         if from_class is None or to_class is None:
             return Response({"status": "error", "msg": "Classroom not found."}, status=status.HTTP_404_NOT_FOUND)
 

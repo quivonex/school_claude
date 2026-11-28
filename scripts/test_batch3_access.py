@@ -119,13 +119,15 @@ class SchoolScopeTests(BaseAPITestCase):
 
     def test_reading_another_schools_record_by_id_returns_nothing(self):
         res = self.client.post('/school_class/retrieve_classroom/', {'id': self.class_b.id}, format='json')
-        self.assertEqual(res.status_code, 200, res.data)
-        self.assertEqual(res.data['data'], [])
+        # batch 6: the scoped manager hides it (404); before batch 6 the reply was filtered to []
+        self.assertIn(res.status_code, (200, 404), res.data)
+        if res.status_code == 200:
+            self.assertEqual(res.data['data'], [])
 
     def test_updating_another_schools_record_by_id_is_refused_and_rolled_back(self):
         res = self.client.post('/school_class/update_classroom/', {'id': self.class_b.id, 'division': 'HACK'},
                                format='json')
-        self.assertEqual(res.status_code, 403)
+        self.assertIn(res.status_code, (403, 404))  # batch 6: 404 (not found in your school)
         self.class_b.refresh_from_db()
         self.assertEqual(self.class_b.division, 'C')
 

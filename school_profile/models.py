@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 import io
 from django.db import models
 from django.core.exceptions import ValidationError
@@ -60,7 +61,7 @@ class schoolDetails(models.Model):
     email_id = models.TextField(blank=False)
     contact_number = models.TextField(blank=False)
     address = models.TextField(blank=True, null=True)
-    pin_code = models.CharField(max_length=6, blank=False, validators=[RegexValidator(regex='^\d{6}$', message='Pin code must be exactly 6 digits.')])
+    pin_code = models.CharField(max_length=6, blank=False, validators=[RegexValidator(regex=r'^\d{6}$', message='Pin code must be exactly 6 digits.')])
     grant_certificate = models.ImageField(upload_to='grant_certificate/', blank=True, null=True)
     trust_description = models.TextField(blank=True, null=True)
     telephone_number = models.CharField(max_length=15, blank=False,null=True )
@@ -83,11 +84,11 @@ class schoolDetails(models.Model):
 
     affilation_number = models.CharField(
         max_length=11, unique=False, blank=False, 
-        validators=[RegexValidator(regex='^\d{11}$', message='Affiliation number must be exactly 11 digits.')]
+        validators=[RegexValidator(regex=r'^\d{11}$', message='Affiliation number must be exactly 11 digits.')]
     )
     school_index_number = models.CharField(
         max_length=7, unique=False, blank=False, 
-        validators=[RegexValidator(regex='^\d{7}$', message='School index number must be exactly 7 digits.')]
+        validators=[RegexValidator(regex=r'^\d{7}$', message='School index number must be exactly 7 digits.')]
     )
     trust_name = models.CharField(max_length=255, blank=False, )
     trust= models.ForeignKey(Trust, on_delete=models.CASCADE,  blank=True, null=True) 
@@ -182,6 +183,9 @@ class RoleTabAccess(models.Model):
     def __str__(self):
         return self.role
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 from django.core.validators import RegexValidator, EmailValidator
 class BranchMaster(models.Model):
@@ -252,6 +256,9 @@ class Notice(models.Model):
     def __str__(self):
         return f"{self.title} - {self.audience}"
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 
 # //////////////////////////////////////////////////////
@@ -279,6 +286,9 @@ class Visitor(models.Model):
 
     class Meta:
         ordering = ['-visit_date']
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 # ///////////////////////////////////////////////////////////////////////
@@ -314,6 +324,9 @@ class StaffTour(models.Model):
     class Meta:
         ordering = ['-tour_date']
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 #//////////////////////////////////////////////////////////////////////////////
 
 class DonationRegister(models.Model):
@@ -342,6 +355,9 @@ class DonationRegister(models.Model):
 
     class Meta:
         ordering = ['-donation_date']
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 
@@ -374,6 +390,9 @@ class TimeMaster(models.Model):
     def __str__(self):
         return f" ({self.start_time} - {self.end_time})"
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 class BreakTime(models.Model):
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE)
@@ -387,6 +406,9 @@ class BreakTime(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.start_break} - {self.end_break})"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 class Period(models.Model):
@@ -406,6 +428,9 @@ class Period(models.Model):
     def __str__(self):
         return f"{self.time_master.get_weekday_display()} - Period {self.period_number}: {self.start_time} to {self.end_time}"
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 # ////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -422,3 +447,6 @@ class LeavePolicy(models.Model):
 
     def __str__(self):
         return f"Leave Policy for {self.role}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)

@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 
 from school_class_teacher.models import teacherProfile
@@ -33,9 +34,12 @@ class teacher_leave_appDetails(models.Model):
         db_table = 'teacher_leave_app_details'
         verbose_name = 'teacher_leave_app Details'
         verbose_name_plural = 'teacher_leave_app Details'
+
+     objects = SchoolScopedManager()  # batch 6: only the request's school
+     all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
         
-def __str__(self):
-      return f"{self.user.username} - {self.leave_type} - {self.status}"
+     def __str__(self):
+           return f"{self.user.username} - {self.leave_type} - {self.status}"
 
 
 #  For Student 
@@ -69,4 +73,7 @@ class student_leave_appDetails(models.Model):
 
     def __str__(self):
         return f"{self.student.username} - {self.leave_type} - {self.status}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 # 

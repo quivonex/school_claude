@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 from school_class_teacher.models import teacherProfile
 from school_profile.models import schoolDetails,AdminProfile
@@ -11,7 +12,7 @@ class Classroom(models.Model):
     total_students = models.PositiveIntegerField()
     class_teacher = models.ForeignKey(teacherProfile,on_delete=models.SET_NULL, null=True, blank=True, related_name='class_teacher_of')
     created_by = models.ForeignKey(
-        AdminProfile, on_delete=models.SET_DEFAULT, related_name='Classroom_created_by', default=1)
+        AdminProfile, on_delete=models.SET_NULL, related_name='Classroom_created_by', null=True, blank=True)  # batch 6: was default=1
     created_at = models.DateTimeField(auto_now_add=True,null=True, blank=True,)
     updated_by = models.ForeignKey(
         AdminProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='Classroom_updated_by')
@@ -22,6 +23,14 @@ class Classroom(models.Model):
 
     def __str__(self):
         return f"{self.standard} - {self.division} ({self.academic_year})"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
+    class Meta:
+        indexes = [  # batch 6
+            models.Index(fields=["school", "academic_year", "standard", "division"]),
+        ]
 
 
 
@@ -48,6 +57,9 @@ class Event(models.Model):
     def __str__(self):
         return self.event_name
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 class EventImage(models.Model):
     """Model to store images related to events in 'media/event/' folder."""
@@ -59,6 +71,9 @@ class EventImage(models.Model):
 
     class Meta:
         db_table = 'event_images'
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 # //////////////////////////////////////////////////////////////////////////////////////////////////////////

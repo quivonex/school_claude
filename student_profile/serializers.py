@@ -9,11 +9,39 @@ class StudentAccountMixin(AccountProfileSerializerMixin):
     account_role = User.Role.STUDENT
     account_required = True
 
+    def validate(self, attrs):
+        """
+        Batch 6 uniqueness:
+          - Aadhaar and register no.: unique within the SCHOOL (a student who moves
+            schools is not blocked by the old school's record)
+          - APAAR ID and PEN: national ids, unique across all schools
+          - roll no.: unique within the classroom (active students)
+        """
+        attrs = super().validate(attrs)
+        instance = self.instance
 
-from rest_framework import serializers
-from .models import StudentProfile
-from rest_framework import serializers
-from .models import StudentProfile
+        def current(field):
+            return attrs[field] if field in attrs else getattr(instance, field, None)
+
+        school, classroom = current('school'), current('classroom')
+        others = StudentProfile.all_objects.exclude(pk=instance.pk) if instance is not None else StudentProfile.all_objects
+        errors = {}
+        for field, label in (('aadhar_card_number', 'Aadhaar number'), ('register_no', 'register number')):
+            value = (current(field) or '').strip() if isinstance(current(field), str) else current(field)
+            if field in attrs and value and school is not None and others.filter(school=school, **{field: value}).exists():
+                errors[field] = [f'A student with this {label} already exists in this school.']
+        for field, label in (('appar_id', 'APAAR ID'), ('PEN_no', 'PEN')):
+            value = attrs.get(field)
+            if value and others.filter(**{field: value}).exists():
+                errors[field] = [f'A student with this {label} already exists.']
+        roll = attrs.get('roll_number')
+        if roll and classroom is not None and others.filter(classroom=classroom, roll_number=roll, is_active=True).exists():
+            errors['roll_number'] = ['This roll number is already used in this class.']
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
+
+
 
 class StudentProfileSerializerU(StudentAccountMixin, serializers.ModelSerializer):
     standard = serializers.CharField(source="classroom.standard", read_only=True)

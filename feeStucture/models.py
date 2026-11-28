@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 from marksheet.models import AcademicYear
 from school_profile.models import schoolDetails
@@ -28,6 +29,9 @@ class FeeStructure(models.Model):
    
     def __str__(self):
         return f"{self.standard} - Fee Structure"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 
@@ -60,6 +64,14 @@ class FeeRecordDetail(models.Model):
 
     def __str__(self):
         return f"{self.student.first_name} -  {self.status}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
+    class Meta:
+        indexes = [  # batch 6
+            models.Index(fields=["student", "Year"]),
+        ]
     
 
 class FeeInstallment(models.Model):
@@ -89,4 +101,7 @@ class FeeInstallment(models.Model):
     
     def __str__(self):
         return f"Installment of {self.amount_paid} on {self.paid_on} for {self.fee_record.student.first_name}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 

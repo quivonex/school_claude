@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 
 from datetime import timezone
 from django.db import models
@@ -10,6 +11,9 @@ class Item(models.Model):
 
     def __str__(self):
         return self.name
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 class ItemMonthlyStock(models.Model):
     MONTH_CHOICES = [
@@ -26,6 +30,9 @@ class ItemMonthlyStock(models.Model):
     class Meta:
         unique_together = ('item', 'month', 'year')
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 class ItemWasteMonthlyStock(models.Model):
     item = models.ForeignKey(Item, on_delete=models.CASCADE)
@@ -34,6 +41,9 @@ class ItemWasteMonthlyStock(models.Model):
     year = models.IntegerField(null=True, blank=True)
     quantity = models.FloatField(default=0)
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 class ItemUsage(models.Model):
     item = models.ForeignKey('Item', on_delete=models.CASCADE, related_name='usages')
@@ -41,6 +51,9 @@ class ItemUsage(models.Model):
     quantity_used = models.FloatField()
     date = models.CharField(max_length=20)  
     time = models.CharField(max_length=20)  
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 from django.db import models
 
@@ -60,5 +73,8 @@ class DayMenu(models.Model):
 
     def __str__(self):
         return f"{self.day} Menu"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 # 

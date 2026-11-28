@@ -1,4 +1,5 @@
-from accounts.models import ProfileManager
+from school_attendance.utils import SchoolScopedManager  # batch 6
+from accounts.models import ProfileManager, ScopedProfileManager
 from django.db import models
 from django.conf import settings
 from django.core.validators import RegexValidator, EmailValidator
@@ -35,7 +36,7 @@ class StudentProfile(models.Model):
     category = models.CharField(max_length=50, blank=True, default="")
     aadhar_card_number = models.CharField(
         max_length=12,
-        unique=True,
+        db_index=True,  # batch 6: unique per SCHOOL (checked in the serializer), was unique nationwide
         blank=False,
         default="",
         validators=[
@@ -116,7 +117,8 @@ class StudentProfile(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
         related_name='student_profile',
     )
-    objects = ProfileManager()  # batch 3: joins user (no extra query for username)
+    objects = ScopedProfileManager()  # batch 6: + scoped to the request's school
+    all_objects = ProfileManager()  # batch 6: unscoped (deliberate cross-school queries)
     roll_number = models.CharField(max_length=10, blank=False, default="")
 
 
@@ -132,12 +134,12 @@ class StudentProfile(models.Model):
     school_left_date = models.DateField(blank=True, null=True)  # sch_left_day
     reason_left_school = models.TextField(blank=True, default="")
     tc_issue_date = models.DateField(blank=True, null=True)  # date_of_TC_issue
-    register_no = models.CharField(max_length=50, unique=True, blank=True,null=True)
+    register_no = models.CharField(max_length=50, db_index=True, blank=True,null=True)  # batch 6: unique per school
     appar_id=models.CharField(max_length=50, unique=True, blank=True,null=True)
     PEN_no=models.CharField(max_length=50, unique=True, blank=True,null=True)
     
     created_by = models.ForeignKey(
-        AdminProfile, on_delete=models.SET_DEFAULT, related_name='student_created_by', default=1)
+        AdminProfile, on_delete=models.SET_NULL, related_name='student_created_by', null=True, blank=True)  # batch 6: was default=1
     created_at = models.DateTimeField(auto_now_add=True,null=True, blank=True,)
     updated_by = models.ForeignKey(
         AdminProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='student_updated_by')
@@ -165,6 +167,12 @@ class StudentProfile(models.Model):
         elif roll_number_type == "student_first_name":
             return self.first_name[0].upper() + str(self.id).zfill(4)
         return str(self.id).zfill(4)
+
+    class Meta:
+        indexes = [  # batch 6
+            models.Index(fields=["school", "standard", "division"]),
+            models.Index(fields=["classroom", "roll_number"]),
+        ]
     
 
 
@@ -184,6 +192,9 @@ class BonafideEntry(models.Model):
     def __str__(self):
         return f"{self.student_name} - {self.date_taken}"
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 # /////////////////////////////////////////////////////////////////////////////////
 
 class FormerStudentBonafide(models.Model):
@@ -200,13 +211,16 @@ class FormerStudentBonafide(models.Model):
     cast = models.CharField(max_length=20,null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
-class Meta:
-        db_table = 'former_details'
-        verbose_name = 'former_details'
-        verbose_name_plural = 'former_details'
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
-def __str__(self):
-        return f"{self.first_name} {self.last_name}"
+    class Meta:
+            db_table = 'former_details'
+            verbose_name = 'former_details'
+            verbose_name_plural = 'former_details'
+
+    def __str__(self):
+            return f"{self.first_name} {self.last_name}"
 
 
 
@@ -223,6 +237,9 @@ class FoodLog(models.Model):
 
     def __str__(self):
         return f"{self.school.school_name} - {self.date}"  # Updated to reflect no single student
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 # ///////////////////////////////////////////////////////////////////////////
@@ -257,4 +274,7 @@ class StudentEnrollment(models.Model):
 
     def __str__(self):
         return f"{self.student} - {self.academic_year} - {self.status}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 

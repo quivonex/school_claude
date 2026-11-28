@@ -640,7 +640,7 @@ class SendNotificationView(APIView):
         API to send push notification via Firebase Cloud Messaging (FCM)
         """
         try:
-            data = json.loads(request.body)  # Parse JSON data
+            data = request.data  # batch 6: request.body can't be read after DRF parsed it
             token = data.get("token")  # Get device FCM token
             title = data.get("title", "Default Title")  # Notification title
             body = data.get("body", "This is a test notification.")  # Notification message

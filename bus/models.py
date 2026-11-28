@@ -1,4 +1,5 @@
-from accounts.models import ProfileManager
+from school_attendance.utils import SchoolScopedManager  # batch 6
+from accounts.models import ProfileManager, ScopedProfileManager
 import datetime
 from django.db import models
 from django.conf import settings
@@ -29,6 +30,9 @@ class Bus(models.Model):
         self.is_active = False
         self.save()
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 
 # Driver Model
@@ -51,7 +55,8 @@ class Driver(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='driver_profile',
     )
-    objects = ProfileManager()  # batch 3: joins user (no extra query for username)
+    objects = ScopedProfileManager()  # batch 6: + scoped to the request's school
+    all_objects = ProfileManager()  # batch 6: unscoped (deliberate cross-school queries)
     # assigned_bus = models.ForeignKey(Bus, on_delete=models.SET_NULL, null=True, blank=True, related_name="driver")
     assigned_buses = models.ManyToManyField('Bus', related_name='drivers', blank=True)  # Changed to M2M
     created_at = models.DateTimeField(auto_now_add=True,null=True, blank=True,)
@@ -85,6 +90,9 @@ class DriverAttendance(models.Model):
     class Meta:
         unique_together = ('user', 'date')
         db_table = 'attendance_driver'
+        indexes = [  # batch 6
+            models.Index(fields=["user", "date"]),
+        ]
 
     def convert_to_12hr_format(self, time_str):
         if time_str:
@@ -121,6 +129,9 @@ class Route(models.Model):
         self.is_active = False
         self.save()
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 
 # Bus Stops Model
@@ -147,6 +158,9 @@ class BusStop(models.Model):
         """Soft delete the bus stop by setting is_active=False instead of deleting it."""
         self.is_active = False
         self.save()
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 # Real-Time Bus Location Model

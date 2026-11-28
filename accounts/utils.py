@@ -324,7 +324,10 @@ class RolePolicyPermission(BasePermission):
     def has_permission(self, request, view):
         from .access_policy import POLICY, SCHOOL_ID_KEYS_BY_URL, TEACHER_SELF_URLS
 
+        from school_attendance.utils import set_current_school
+
         user = request.user
+        set_current_school(None)
         if not (user and user.is_authenticated):
             return False
         if user.role == 'SUPERADMIN':
@@ -356,6 +359,8 @@ class RolePolicyPermission(BasePermission):
         if user.role == 'TEACHER' and route in TEACHER_SELF_URLS and _body_mismatch(data, TEACHER_KEYS, own_id):
             self.message = 'You can only change your own records.'
             return False
+        # Batch 6: from here on, Model.objects only sees this school's rows (SchoolScopedManager)
+        set_current_school(user.school_id)
         return True
 
 
@@ -398,6 +403,7 @@ class SchoolScopeMiddleware:
         response (lists keep only the caller's own school rows)
     SUPERADMIN, anonymous (public) requests and error responses are not touched.
     Each request runs inside a database transaction so the rollback is possible.
+    Batch 6: also clears the per-request school scope (SchoolScopedManager).
     """
 
     WRITE_SQL = ('INSERT', 'UPDATE', 'DELETE')
@@ -407,7 +413,7 @@ class SchoolScopeMiddleware:
 
     def __call__(self, request):
         from django.db import connection, transaction
-        from django.http import JsonResponse
+        from school_attendance.utils import set_current_school
 
         writes = []
 
@@ -416,29 +422,38 @@ class SchoolScopeMiddleware:
                 writes.append(True)
             return execute(sql, params, many, context)
 
-        with transaction.atomic(), connection.execute_wrapper(track_writes):
-            response = self.get_response(request)
-            user = getattr(request, 'user', None)
-            data = getattr(response, 'data', None)
-            if (data is None or not 200 <= response.status_code < 300 or user is None
-                    or not user.is_authenticated or user.role == 'SUPERADMIN'):
-                return response
+        set_current_school(None)
+        try:
+            with transaction.atomic(), connection.execute_wrapper(track_writes):
+                return self._check_response(request, self.get_response(request), writes)
+        finally:
+            set_current_school(None)  # never leak the school scope to the next request
 
-            self_keys = SELF_KEYS.get(user.role, ())
-            own_id = getattr(user.profile, 'pk', None) if self_keys else None
-            if not user.school_id and not self_keys:
-                return response
+    def _check_response(self, request, response, writes):
+        from django.db import transaction
+        from django.http import JsonResponse
 
-            cleaned = _scrub(data, user.school_id, self_keys, own_id)
-            if cleaned == data:
-                return response
-            if writes or cleaned is _DROP:
-                transaction.set_rollback(True)
-                return JsonResponse({'detail': 'You do not have access to this record.'}, status=403)
-            response.data = cleaned
-            response._is_rendered = False
-            response.render()
+        user = getattr(request, 'user', None)
+        data = getattr(response, 'data', None)
+        if (data is None or not 200 <= response.status_code < 300 or user is None
+                or not user.is_authenticated or user.role == 'SUPERADMIN'):
             return response
+
+        self_keys = SELF_KEYS.get(user.role, ())
+        own_id = getattr(user.profile, 'pk', None) if self_keys else None
+        if not user.school_id and not self_keys:
+            return response
+
+        cleaned = _scrub(data, user.school_id, self_keys, own_id)
+        if cleaned == data:
+            return response
+        if writes or cleaned is _DROP:
+            transaction.set_rollback(True)
+            return JsonResponse({'detail': 'You do not have access to this record.'}, status=403)
+        response.data = cleaned
+        response._is_rendered = False
+        response.render()
+        return response
 
 
 # ---------------------------------------------------------------------------

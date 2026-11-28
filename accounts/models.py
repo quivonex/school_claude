@@ -2,6 +2,8 @@ from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.db import models
 
+from school_attendance.utils import SchoolScopedManager
+
 
 class UserManager(DjangoUserManager):
     """`createsuperuser` creates a platform SUPERADMIN."""
@@ -104,10 +106,17 @@ class User(AbstractUser):
 
 class ProfileManager(models.Manager):
     """
-    Default manager for teacher/student/staff/driver profiles: always joins the
-    login row, so `profile.username` in list APIs costs no extra query per row.
+    Manager for teacher/student/staff/driver profiles: always joins the login
+    row, so `profile.username` in list APIs costs no extra query per row.
     (No migration needed: managers are not stored in the database.)
     """
+
+    def get_queryset(self):
+        return super().get_queryset().select_related('user')
+
+
+class ScopedProfileManager(SchoolScopedManager):
+    """Batch 6: profile manager that is also scoped to the request's school."""
 
     def get_queryset(self):
         return super().get_queryset().select_related('user')

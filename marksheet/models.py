@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 
 from school_profile.models import schoolDetails
@@ -14,6 +15,9 @@ class AcademicYear(models.Model):
 
     def __str__(self):
         return self.year_range
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 # ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -34,6 +38,9 @@ class ExamMaster(models.Model):
 
     def __str__(self):
         return self.name
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
    
 # ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -61,6 +68,9 @@ class ExamSubject(models.Model):
     def __str__(self):
         return f"{self.name} "
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
    
 # ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -74,6 +84,14 @@ class MarksEntry(models.Model):
     marks_obtained = models.IntegerField()
     subject = models.ForeignKey(SubjectMaster, on_delete=models.CASCADE, default=1)  # ID of default subject
     is_active = models.BooleanField(default=True)
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
+    class Meta:
+        indexes = [  # batch 6
+            models.Index(fields=["student", "exam_subject"]),
+        ]
 
 
 # ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -96,6 +114,9 @@ class Timetable(models.Model):
     updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
     is_active = models.BooleanField(default=True)
     flag = models.BooleanField(default=True)
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 # ///////////////////////////////////////////////////////////////////////////////////////////////////////

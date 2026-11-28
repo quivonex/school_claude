@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 import secrets
 from django.db import models
 from school_profile.models import schoolDetails,AdminProfile  # ✅ Ensure correct model import
@@ -59,7 +60,7 @@ class AdmissionBrochure(models.Model):
     parent_signature = models.FileField(upload_to="admissions/signatures/", blank=True, null=True)
 
     created_by = models.ForeignKey(
-        AdminProfile, on_delete=models.SET_DEFAULT, related_name='admissions_created_by', default=1)
+        AdminProfile, on_delete=models.SET_NULL, related_name='admissions_created_by', null=True, blank=True)  # batch 6: was default=1
     is_paydone=models.BooleanField(default=False)
     payment=models.CharField(max_length=10,null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True,null=True, blank=True,)
@@ -101,6 +102,9 @@ class Payment(models.Model):
     def __str__(self):
         return f"Payment of {self.payment_amount} by ({self.transaction_id})"
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 # /////////////////////////////////////////////////////////////////////////////////////////
 
 from django.db import models
@@ -135,6 +139,9 @@ class pf_deductionDetails(models.Model):
 
     def __str__(self):
         return f"PF: {self.pf}%, ESIC: {self.esic}%, MLWF: {self.mlwf}%, Prof Tax: {self.prof_tax}%"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
     
 # /////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -149,3 +156,6 @@ class BrochureFee(models.Model):
 
     def __str__(self):
         return f"{self.school.school_name} - {self.standard} : ₹{self.fee}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)

@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 
 # Create your models here.
@@ -111,5 +112,8 @@ class Admission(models.Model):
     
     def __str__(self):
         return f"Admission Form - {self.first_name} {self.last_name}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
     

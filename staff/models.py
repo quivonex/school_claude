@@ -1,4 +1,4 @@
-from accounts.models import ProfileManager
+from accounts.models import ProfileManager, ScopedProfileManager
 from django.db import models
 from django.conf import settings
 from django.core.validators import RegexValidator
@@ -113,7 +113,8 @@ class SchoolStaffProfile(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
         related_name='staff_profile',
     )
-    objects = ProfileManager()  # batch 3: joins user (no extra query for username)
+    objects = ScopedProfileManager()  # batch 6: + scoped to the request's school
+    all_objects = ProfileManager()  # batch 6: unscoped (deliberate cross-school queries)
     created_at = models.DateTimeField(auto_now=True, null=True, blank=True)
  
     updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)

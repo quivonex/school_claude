@@ -28,6 +28,30 @@ def year_variants(label):
     return {f'{start}-{start + 1}', f'{start}-{str(start + 1)[-2:]}'}
 
 
+def normalize_year(label):
+    """Batch 6: one stored format. '2025-26' / '2025 - 2026' -> '2025-2026'. Unknown formats unchanged."""
+    if not label:
+        return label
+    match = re.fullmatch(r'\s*(\d{4})\s*[-/]\s*(\d{2}|\d{4})\s*', str(label))
+    if not match:
+        return label
+    start = int(match.group(1))
+    return f'{start}-{start + 1}'
+
+
+# Models / fields stored in the normalized format (accounts.apps connects a pre_save hook).
+YEAR_FIELDS = (
+    ('marksheet.AcademicYear', 'year_range'),
+    ('school_classroom.Classroom', 'academic_year'),
+    ('school_homework.TeacherTimetable', 'academic_year'),
+    ('school_homework.TeacherSubjectDetails', 'academic_year'),
+    ('student_profile.StudentProfile', 'academic_year'),
+    ('student_profile.StudentEnrollment', 'academic_year'),
+    ('student_profile.FormerStudentBonafide', 'academic_year'),
+    ('school_class_teacher.TeacherLeaveBalance', 'academic_year'),
+)
+
+
 def start_year(label):
     """'2025-2026' -> 2025 (used for salary years). None if unknown."""
     match = re.match(r'\s*(\d{4})', str(label or ''))

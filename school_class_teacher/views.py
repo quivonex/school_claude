@@ -1169,7 +1169,7 @@ class TeacherPaymentPDFView(APIView):
 # =====================================================================================
 from django.db import transaction as db_transaction
 
-from school_attendance.academic_year import same_year, start_year
+from school_attendance.academic_year import normalize_year, same_year, start_year
 from school_homework.models import TeacherSubjectDetails
 from school_profile.models import LeavePolicy
 from .models import TeacherLeaveBalance, teacher_paymentDetails as TeacherPayment
@@ -1199,7 +1199,8 @@ class TeacherYearRolloverView(APIView):
 
     def post(self, request):
         data = request.data
-        from_year, to_year = (data.get('from_year') or '').strip(), (data.get('to_year') or '').strip()
+        from_year = normalize_year((data.get('from_year') or '').strip())  # batch 6: stored format
+        to_year = normalize_year((data.get('to_year') or '').strip())
         if not from_year or not to_year or same_year(from_year, to_year):
             return Response({'status': 'error', 'msg': 'from_year and to_year (different years) are required.'},
                             status=status.HTTP_400_BAD_REQUEST)

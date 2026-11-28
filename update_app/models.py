@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 # update/models.py
 
 from django.db import models
@@ -22,6 +23,9 @@ class TeacherAppUpdate(models.Model):
     class Meta:
         db_table = 'teacher_app_update'  
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 class StudentAppUpdate(models.Model):
     version_code = models.CharField(max_length=20)
@@ -39,6 +43,9 @@ class StudentAppUpdate(models.Model):
     class Meta:
         db_table = 'student_app_update'  
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 
 class DriverAppUpdate(models.Model):
@@ -55,6 +62,9 @@ class DriverAppUpdate(models.Model):
 
     class Meta:
         db_table = 'driver_app_update'
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 # models.py

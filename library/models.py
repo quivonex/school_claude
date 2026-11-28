@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 
 # Create your models here.
@@ -21,6 +22,9 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 class Book(models.Model):
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE,null=True, blank=True,)
     title = models.CharField(max_length=255)
@@ -42,6 +46,9 @@ class Book(models.Model):
     def __str__(self):
         return self.title
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 class Issue(models.Model):
     name = models.CharField(max_length=100,null=True, blank=True)
@@ -62,6 +69,9 @@ class Issue(models.Model):
 
     def __str__(self):
         return f"{self.book.title} → {self.book.title}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 # 

@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 from school_profile.models import schoolDetails
 from school_classroom.models import  Classroom
@@ -14,6 +15,9 @@ class SubjectMaster(models.Model):
 
     def __str__(self):
         return self.name
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 
@@ -53,6 +57,9 @@ class homeworkDetails(models.Model):
 
     def __str__(self):
         return f"{self.classroom} - {self.subject}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
     
     
     
@@ -90,6 +97,9 @@ class TeacherTimetable(models.Model):
 
     def _str_(self):
         return f"{self.teacher} - {self.subject} ({self.academic_year}, {self.day})"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
     
 
 
@@ -113,6 +123,9 @@ class TeacherSubjectDetails(models.Model):
 
     def __str__(self):
         return f" {self.subject} "
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 
 
 # //////////////   NEW TIMETABLE ////////////////////////

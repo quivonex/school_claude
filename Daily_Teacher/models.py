@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 
 # Create your models here.
@@ -31,6 +32,9 @@ class LectureDescription(models.Model):
     def __str__(self):
         return f"Lec {self.lec_no} - {self.class_name} - {self.subject}"
 
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
 
 
 class DailyTeacher(models.Model):
@@ -46,3 +50,6 @@ class DailyTeacher(models.Model):
 
     def __str__(self):
         return f"{self.teacher.first_name} - {self.date}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)

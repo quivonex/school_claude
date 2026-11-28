@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 from datetime import datetime, timedelta
 from school_profile.models import schoolDetails
@@ -29,3 +30,6 @@ class TeacherAttendance(models.Model):
 
     def __str__(self):
         return f"{self.user.name} - {self.date}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)

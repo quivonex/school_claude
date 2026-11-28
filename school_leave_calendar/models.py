@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
     # models.py
 from django.db import models
 from school_profile.models import schoolDetails,AdminProfile
@@ -12,7 +13,7 @@ class SchoolLeaveCalendar(models.Model):
     paid_holiday = models.BooleanField(default=True) 
 
     created_by = models.ForeignKey(
-        AdminProfile, on_delete=models.SET_DEFAULT, related_name='HolidayCal_created_by', default=1)
+        AdminProfile, on_delete=models.SET_NULL, related_name='HolidayCal_created_by', null=True, blank=True)  # batch 6: was default=1
     created_at = models.DateTimeField(auto_now_add=True,null=True, blank=True,)
     updated_by = models.ForeignKey(
         AdminProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='HolidayCal_updated_by')
@@ -26,4 +27,7 @@ class SchoolLeaveCalendar(models.Model):
     
     def __str__(self):
         return self.month
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 

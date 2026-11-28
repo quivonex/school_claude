@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 from school_profile.models import AdminProfile, schoolDetails
 
@@ -14,7 +15,7 @@ class ContactUs(models.Model):
     twitter = models.URLField(null=True, blank=True)
     linkedin = models.URLField(null=True, blank=True)
     created_by = models.ForeignKey(
-        AdminProfile, on_delete=models.SET_DEFAULT, related_name='contactUs_created_by', default=1)
+        AdminProfile, on_delete=models.SET_NULL, related_name='contactUs_created_by', null=True, blank=True)  # batch 6: was default=1
     created_at = models.DateTimeField(auto_now_add=True,null=True, blank=True,)
     updated_by = models.ForeignKey(
         AdminProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='contactUs_updated_by')
@@ -25,3 +26,6 @@ class ContactUs(models.Model):
 
     def __str__(self):
         return self.school_name
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)

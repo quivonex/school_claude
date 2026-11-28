@@ -1,4 +1,5 @@
-from accounts.models import ProfileManager
+from school_attendance.utils import SchoolScopedManager  # batch 6
+from accounts.models import ProfileManager, ScopedProfileManager
 from django.db import models
 from django.conf import settings
 from django.core.validators import RegexValidator
@@ -100,7 +101,8 @@ class teacherProfile(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
         related_name='teacher_profile',
     )
-    objects = ProfileManager()  # batch 3: joins user (no extra query for username)
+    objects = ScopedProfileManager()  # batch 6: + scoped to the request's school
+    all_objects = ProfileManager()  # batch 6: unscoped (deliberate cross-school queries)
 
     
     aadhar_card = models.ImageField(upload_to='teacher_documents/aadhar_card/', blank=True, null=True)
@@ -220,13 +222,13 @@ class teacher_paymentDetails(models.Model):
     salary_difference = models.FloatField(blank=True, null=True)
         
         
-class Meta:
-        db_table = 'teacher_payment_details'
-        verbose_name = 'teacher_payment Details'
-        verbose_name_plural = 'teacher_payment Details'
+    class Meta:
+            db_table = 'teacher_payment_details'
+            verbose_name = 'teacher_payment Details'
+            verbose_name_plural = 'teacher_payment Details'
         
-def __str__(self):
-        return self.basic_salary
+    def __str__(self):
+            return f"{self.teacher} - {self.year}"  # batch 6: was a number (Django needs text)
 
 class teacher_Payment_report(models.Model):
     teacher = models.ForeignKey(teacherProfile, on_delete=models.CASCADE,null=True)
@@ -252,13 +254,13 @@ class teacher_Payment_report(models.Model):
     net_salary = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal(0))
     
    
-class Meta:
-        db_table = 'teacher_payment_report'
-        verbose_name = 'teacher_payment_report '
-        verbose_name_plural = 'teacher_payment_report'
+    class Meta:
+            db_table = 'teacher_payment_report'
+            verbose_name = 'teacher_payment_report '
+            verbose_name_plural = 'teacher_payment_report'
         
-def __str__(self):
-        return self.basic_salary # New field for overtime total in rupees
+    def __str__(self):
+            return f"{self.teacher} - {self.month}"  # batch 6: was a number (Django needs text)
 
 
 # ////////////////////////////////////////////////////////////////////
@@ -284,4 +286,7 @@ class TeacherLeaveBalance(models.Model):
 
     def __str__(self):
         return f"{self.teacher} - {self.academic_year}"
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
 

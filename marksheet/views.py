@@ -1121,7 +1121,7 @@ class TestGenerateMarksheetPdfView(APIView):
     def post(self, request):
         if request.method == 'POST':
             try:
-                data = json.loads(request.body)
+                data = request.data  # batch 6: request.body can't be read after DRF parsed it
 
                 html_content = data.get('html')
                 student_id = data.get('student_id')
@@ -1131,8 +1131,9 @@ class TestGenerateMarksheetPdfView(APIView):
                     return JsonResponse({'error': 'Missing HTML, student_id or exam_id'}, status=400)
 
                 # Fetch school, student, and marks
-                school = get_object_or_404(schoolDetails, flag=True, is_active=True)
                 student = get_object_or_404(StudentProfile, id=student_id)
+                # Batch 6: the student's school (was "the" active school -> crashed with 2+ schools)
+                school = get_object_or_404(schoolDetails, id=student.school_id, flag=True, is_active=True)
                 exam = get_object_or_404(ExamMaster, id=exam_id)
 
                 marks = MarksEntry.objects.filter(
@@ -1536,7 +1537,7 @@ class AcademicYearSetCurrentView(APIView):
     """POST marksheet/year_set_current/ {"id": 4} -> this year becomes the school's CURRENT year."""
 
     def post(self, request):
-        year = AcademicYear.objects.filter(id=request.data.get("id")).first()
+        year = AcademicYear.all_objects.filter(id=request.data.get("id")).first()  # unscoped: clear 403 below
         if year is None:
             return Response({"status": "error", "msg": "Academic year not found."}, status=status.HTTP_404_NOT_FOUND)
         if request.user.role != "SUPERADMIN" and year.school_id != request.user.school_id:

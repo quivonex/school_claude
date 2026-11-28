@@ -1,3 +1,4 @@
+from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 from django.core.validators import RegexValidator
 
@@ -17,7 +18,7 @@ class PhoneNumber(models.Model):
     )
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE) 
     created_by = models.ForeignKey(
-        AdminProfile, on_delete=models.SET_DEFAULT, related_name='help_created_by', default=1)
+        AdminProfile, on_delete=models.SET_NULL, related_name='help_created_by', null=True, blank=True)  # batch 6: was default=1
     created_at = models.DateTimeField(auto_now_add=True,null=True, blank=True,)
     updated_by = models.ForeignKey(
         AdminProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='help_updated_by')
@@ -29,3 +30,6 @@ class PhoneNumber(models.Model):
 
     def __str__(self):
         return self.phone_number
+
+    objects = SchoolScopedManager()  # batch 6: only the request's school
+    all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
