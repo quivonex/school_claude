@@ -55,29 +55,29 @@ class ScopedApiTests(BaseAPITestCase):
 
     def test_admin_cannot_open_other_school_student(self):
         self.login_as('adm_a', 'Admin@12345')
-        res = self.client.post('/student_profile/student_retrieve/',
+        res = self.client.post('/student_prof/student_retrieve/',
                                {'student_id': self.sb.id, 'school_id': self.b.id}, format='json')
         self.assertIn(res.status_code, (403, 404))
 
     def test_superadmin_is_not_scoped(self):
         self.login_as('root6', 'Root@12345')
-        res = self.client.post('/student_profile/student_retrieve/',
+        res = self.client.post('/student_prof/student_retrieve/',
                                {'student_id': self.sb.id, 'school_id': self.b.id}, format='json')
-        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.status_code, 200, getattr(res, 'data', res.content))
 
     def test_scope_is_reset_after_request(self):
         self.login_as('adm_a', 'Admin@12345')
-        self.client.post('/student_profile/student_retrieveall/', {'school_id': self.a.id}, format='json')
+        self.client.post('/student_prof/student_retrieveall/', {'school_id': self.a.id}, format='json')
         self.assertIsNone(current_school_id())
 
     def test_pagination_only_when_asked(self):
         self.login_as('adm_a', 'Admin@12345')
-        plain = self.client.post('/student_profile/student_retrieveall/', {'school_id': self.a.id}, format='json')
+        plain = self.client.post('/student_prof/student_retrieveall/', {'school_id': self.a.id}, format='json')
         self.assertEqual(plain.status_code, 200)
         self.assertEqual(len(plain.data['data']), 3)
         self.assertNotIn('pagination', plain.data)
 
-        paged = self.client.post('/student_profile/student_retrieveall/?page=2&page_size=2',
+        paged = self.client.post('/student_prof/student_retrieveall/?page=2&page_size=2',
                                  {'school_id': self.a.id}, format='json')
         self.assertEqual(paged.status_code, 200)
         body = paged.json()
