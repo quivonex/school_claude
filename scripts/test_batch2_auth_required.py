@@ -34,9 +34,11 @@ PUBLIC_URLS = {
     'update_app/get_force_update/', 'update_app/get_student_update/', 'update_app/get_driver_update/',
     # 6. school contact details (read; updating through it still needs login)
     'school_contact_us/contact_us_retrieve/',
+    # batch 7: load balancer health checks
+    'health/', 'health/ready/',
 }
 
-SKIP_PREFIXES = ('admin/', 'media/')
+SKIP_PREFIXES = ('admin/', 'media/', 'api/')  # batch 7: api/v1/* = the same views (test_batch7)
 
 
 def all_routes(patterns=None, prefix=''):

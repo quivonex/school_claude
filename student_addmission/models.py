@@ -1,3 +1,4 @@
+from school_attendance.fields import EncryptedCharField  # batch 7: Aadhaar encrypted at rest
 from school_attendance.utils import SchoolScopedManager  # batch 6
 from django.db import models
 
@@ -19,8 +20,8 @@ class Admission(models.Model):
     religion = models.CharField(max_length=50, blank=True, default="")
     caste = models.CharField(max_length=50, blank=True, default="")
     category = models.CharField(max_length=50, blank=True, default="")
-    aadhar_card_number = models.CharField(
-        max_length=12, unique=True, blank=False, default="",
+    aadhar_card_number = EncryptedCharField(  # batch 7: encrypted (deterministic, so unique still works)
+        max_length=128, plain_max_length=12, unique=True, blank=False, default="",
         validators=[RegexValidator(regex=r'^\d{12}$', message='Aadhar number must be exactly 12 digits.')]
     )
     birth_certificate = models.FileField(upload_to='admission/birth_certificates/', blank=True, null=True)

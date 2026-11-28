@@ -1,5 +1,7 @@
 # School Backend – Batch 1
 
+> **Batch 7 applied (last):** Celery + Redis, shared cache, health checks, Aadhaar encryption + masking, consent / my data / data deletion (DPDP), audit log, Swagger, `/api/v1/`, Docker, CI. See **[BATCH_7.md](BATCH_7.md)** and **[DEPLOYMENT.md](DEPLOYMENT.md)**. Adds migrations.
+>
 > **Batch 6 applied:** automatic school scoping, opt-in pagination, student uniqueness rules, one academic-year format, model fixes, indexes, `check_school_data` command. See **[BATCH_6.md](BATCH_6.md)**. Adds migrations.
 >
 > **Batch 5 applied:** security (forgot password by e-mail OTP, admin reset, lockout, rate limits, logout-all, logging). See **[BATCH_5.md](BATCH_5.md)**. Adds migrations.

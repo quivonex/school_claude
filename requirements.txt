@@ -35,3 +35,10 @@ pytz==2025.2
 
 # --- Push notifications ---
 firebase-admin==6.8.0
+
+# --- Batch 7: background tasks, shared cache, API docs, production server ---
+celery==5.4.0
+redis==5.2.1
+drf-spectacular==0.28.0
+gunicorn==23.0.0
+# (cryptography above also encrypts Aadhaar numbers: AES-SIV)

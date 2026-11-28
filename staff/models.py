@@ -1,3 +1,4 @@
+from school_attendance.fields import EncryptedCharField  # batch 7: Aadhaar encrypted at rest
 from accounts.models import ProfileManager, ScopedProfileManager
 from django.db import models
 from django.conf import settings
@@ -81,8 +82,8 @@ class SchoolStaffProfile(models.Model):
     degree_certificate = models.ImageField(upload_to='staff_documents/degree_certificate/', blank=True, null=True)
     character_certificate = models.ImageField(upload_to='staff_documents/character_certificate/', blank=True, null=True)
 
-    aadhar_no = models.CharField(
-        max_length=12,
+    aadhar_no = EncryptedCharField(  # batch 7: encrypted; column 128, input still 12 digits
+        max_length=128, plain_max_length=12,
         validators=[RegexValidator(regex=r'^\d{12}$', message='Aadhar Card number must be exactly 12 digits.')],
         blank=True,
         default=""

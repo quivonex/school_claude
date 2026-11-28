@@ -1,3 +1,4 @@
+from school_attendance.fields import EncryptedCharField  # batch 7: Aadhaar encrypted at rest
 from school_attendance.utils import SchoolScopedManager  # batch 6
 from accounts.models import ProfileManager, ScopedProfileManager
 from django.db import models
@@ -34,8 +35,8 @@ class StudentProfile(models.Model):
     religion = models.CharField(max_length=50, blank=True, default="")
     caste = models.CharField(max_length=50, blank=True, default="")
     category = models.CharField(max_length=50, blank=True, default="")
-    aadhar_card_number = models.CharField(
-        max_length=12,
+    aadhar_card_number = EncryptedCharField(  # batch 7: encrypted; column 128, input still 12 digits
+        max_length=128, plain_max_length=12,
         db_index=True,  # batch 6: unique per SCHOOL (checked in the serializer), was unique nationwide
         blank=False,
         default="",
@@ -50,7 +51,7 @@ class StudentProfile(models.Model):
         upload_to="admission/student_photos/", blank=True, null=True
     )
     parent_full_name = models.CharField(max_length=255, blank=False, default="")
-    parent_aadhar= models.CharField(max_length=255, blank=True,null=True)
+    parent_aadhar = EncryptedCharField(max_length=512, plain_max_length=255, blank=True, null=True)  # batch 7
     guardian_full_name = models.CharField(max_length=255, blank=True,null=True , default="")
     parent_mobile = models.CharField(
         max_length=10,

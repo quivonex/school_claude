@@ -46,3 +46,17 @@ class AccountsConfig(AppConfig):
             model = self.apps.get_model(label)
             model._year_fields = tuple(getattr(model, '_year_fields', ())) + (field,)
             pre_save.connect(normalize_year_fields, sender=model, dispatch_uid=f'normalize_year_{label}')
+
+        # Batch 7: a masked Aadhaar sent back unchanged (XXXXXXXX1234, e.g. a teacher saving a
+        # form they loaded) keeps the stored number instead of failing validation.
+        from rest_framework import serializers
+
+        from .compliance import drop_masked_echo
+        if not getattr(serializers.ModelSerializer, '_keeps_masked_values', False):
+            original = serializers.ModelSerializer.to_internal_value
+
+            def to_internal_value(serializer, data):
+                return original(serializer, drop_masked_echo(serializer.instance, data))
+
+            serializers.ModelSerializer.to_internal_value = to_internal_value
+            serializers.ModelSerializer._keeps_masked_values = True

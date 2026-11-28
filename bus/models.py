@@ -1,3 +1,4 @@
+from school_attendance.fields import EncryptedCharField  # batch 7: Aadhaar encrypted at rest
 from school_attendance.utils import SchoolScopedManager  # batch 6
 from accounts.models import ProfileManager, ScopedProfileManager
 import datetime
@@ -47,7 +48,7 @@ class Driver(models.Model):
     pan_number = models.CharField(max_length=10, null=True, blank=True)  # New field
     profile_photo = models.ImageField(upload_to='driver_photos/', null=True, blank=True)  # New field
 
-    aadhar_card_number = models.CharField(max_length=12, null=True, blank=True)  # New field
+    aadhar_card_number = EncryptedCharField(max_length=128, plain_max_length=12, null=True, blank=True)  # batch 7: encrypted
     address = models.TextField(null=True, blank=True)  # New field
     license_number = models.CharField(max_length=50)
     # Login account (username/password) lives on accounts.User. Optional for drivers.

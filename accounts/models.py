@@ -140,3 +140,101 @@ class PasswordResetOTP(models.Model):
     def __str__(self):
         return f'{self.user} - {self.created_at:%Y-%m-%d %H:%M}'
 
+
+
+# ---------------------------------------------------------------------------
+# Batch 7: audit log + DPDP (consent, data deletion)
+# ---------------------------------------------------------------------------
+class AuditLog(models.Model):
+    """One row per API call (method, path, who, result). Request bodies are never stored."""
+
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_logs')
+    username = models.CharField(max_length=150, blank=True, default='')
+    role = models.CharField(max_length=20, blank=True, default='')
+    school = models.ForeignKey('school_profile.schoolDetails', on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='audit_logs')
+    method = models.CharField(max_length=10)
+    path = models.CharField(max_length=255)
+    status_code = models.PositiveSmallIntegerField()
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=255, blank=True, default='')
+    duration_ms = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    objects = SchoolScopedManager()
+    all_objects = models.Manager()
+
+    class Meta:
+        db_table = 'accounts_audit_log'
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['school', 'created_at']), models.Index(fields=['user', 'created_at'])]
+
+    def __str__(self):
+        return f'{self.created_at:%Y-%m-%d %H:%M:%S} {self.username or "-"} {self.method} {self.path}'
+
+
+class ConsentRecord(models.Model):
+    """Every consent given or withdrawn (history is kept; the latest row per purpose counts)."""
+
+    class Purpose(models.TextChoices):
+        DATA_PROCESSING = 'data_processing', 'Processing of personal data for school administration'
+        NOTIFICATIONS = 'notifications', 'Push notifications / SMS / e-mail'
+        FACE_ATTENDANCE = 'face_attendance', 'Face photo for attendance'
+        PHOTO_PUBLICATION = 'photo_publication', 'Photos in school publications / app'
+
+    class GivenBy(models.TextChoices):
+        SELF = 'SELF', 'Self'
+        PARENT = 'PARENT', 'Parent'
+        GUARDIAN = 'GUARDIAN', 'Guardian'
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='consents')
+    school = models.ForeignKey('school_profile.schoolDetails', on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='consents')
+    purpose = models.CharField(max_length=40, choices=Purpose.choices)
+    granted = models.BooleanField()
+    given_by = models.CharField(max_length=10, choices=GivenBy.choices, default=GivenBy.SELF)
+    guardian_name = models.CharField(max_length=255, blank=True, default='')
+    policy_version = models.CharField(max_length=20, blank=True, default='')
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = SchoolScopedManager()
+    all_objects = models.Manager()
+
+    class Meta:
+        db_table = 'accounts_consent_record'
+        ordering = ['-created_at', '-id']
+        indexes = [models.Index(fields=['user', 'purpose', 'created_at'])]
+
+    def __str__(self):
+        return f'{self.user} {self.purpose} {"granted" if self.granted else "withdrawn"}'
+
+
+class DataErasureRequest(models.Model):
+    """Right to erasure: the user asks, the school admin (or super admin) approves or rejects."""
+
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Pending'
+        REJECTED = 'REJECTED', 'Rejected'
+        COMPLETED = 'COMPLETED', 'Completed'
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='erasure_requests')
+    school = models.ForeignKey('school_profile.schoolDetails', on_delete=models.SET_NULL, null=True, blank=True,
+                               related_name='erasure_requests')
+    reason = models.TextField(blank=True, default='')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
+    processed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='processed_erasure_requests')
+    processed_at = models.DateTimeField(null=True, blank=True)
+    note = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = SchoolScopedManager()
+    all_objects = models.Manager()
+
+    class Meta:
+        db_table = 'accounts_data_erasure_request'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.user} {self.status}'

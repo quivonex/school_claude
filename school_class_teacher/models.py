@@ -1,3 +1,4 @@
+from school_attendance.fields import EncryptedCharField  # batch 7: Aadhaar encrypted at rest
 from school_attendance.utils import SchoolScopedManager  # batch 6
 from accounts.models import ProfileManager, ScopedProfileManager
 from django.db import models
@@ -90,8 +91,8 @@ class teacherProfile(models.Model):
     caste = models.CharField(max_length=100, blank=True, default="")
     sub_caste = models.CharField(max_length=100, blank=True, default="")
     category = models.CharField(max_length=100, blank=True, default="")
-    aadhar_no = models.CharField(
-        max_length=12, blank=True, default="",
+    aadhar_no = EncryptedCharField(  # batch 7: encrypted; column 128, input still 12 digits
+        max_length=128, plain_max_length=12, blank=True, default="",
         validators=[RegexValidator(regex=r'^\d{12}$', message='Aadhar Card number must be exactly 12 digits.')]
     )
     joining_date = models.DateField(blank=True, null=True)

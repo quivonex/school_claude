@@ -311,6 +311,18 @@ def _body_mismatch(data, keys, allowed_id):
     return False
 
 
+API_VERSION_PREFIXES = ('api/v1/',)  # batch 7: /api/v1/<old url> uses the old URL's row in the role table
+
+
+def policy_route(request):
+    """URL pattern of the request without the /api/v1/ prefix, e.g. 'student_prof/student_retrieve/'."""
+    route = request.resolver_match.route if getattr(request, 'resolver_match', None) else None
+    for prefix in API_VERSION_PREFIXES:
+        if route and route.startswith(prefix):
+            return route[len(prefix):]
+    return route
+
+
 class RolePolicyPermission(BasePermission):
     """
     Default permission (settings.py). For the requested URL it:
@@ -333,7 +345,7 @@ class RolePolicyPermission(BasePermission):
         if user.role == 'SUPERADMIN':
             return True
 
-        route = request.resolver_match.route if request.resolver_match else None
+        route = policy_route(request)
         roles = POLICY.get(route)
         if roles is None:
             self.message = 'This endpoint is not in the access policy.'

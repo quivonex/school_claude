@@ -18,9 +18,11 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
-urlpatterns = [
-    
-    path('admin/', admin.site.urls),
+from .health import HealthView, ReadinessView
+
+# Batch 7: every API URL below is served twice: at its old address (current apps) and
+# under /api/v1/ (new clients, Swagger). Same views, same login and role table.
+api_patterns = [
     # JWT auth for every role: login / token refresh / logout / me / change-password
     path('auth/', include('accounts.urls')),
     path('school/', include('school_profile.urls')),
@@ -47,9 +49,26 @@ urlpatterns = [
     path('state/', include('state.urls')),
     path('feeStucture/', include('feeStucture.urls')),
     path('college/', include('college.urls')),
-    
-    
 ]
-from django.conf.urls.static import static
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    # Batch 7: health checks for the load balancer (no login)
+    path('health/', HealthView.as_view(), name='health'),
+    path('health/ready/', ReadinessView.as_view(), name='health-ready'),
+    *api_patterns,
+    path('api/v1/', include(api_patterns)),
+]
+
+# Batch 7: Swagger / OpenAPI (API_DOCS_ENABLED, default = DEBUG). Lists the /api/v1/ URLs.
+if settings.API_DOCS_ENABLED:
+    from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
+    urlpatterns += [
+        path('api/schema/', SpectacularAPIView.as_view(), name='api-schema'),
+        path('api/docs/', SpectacularSwaggerView.as_view(url_name='api-schema'), name='api-docs'),
+    ]
+
+from django.conf.urls.static import static  # noqa: E402
 if settings.DEBUG and settings.FILE_STORAGE == 'local':  # S3 serves files otherwise
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

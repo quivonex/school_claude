@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import serializers
 
-from .models import User
+from .models import AuditLog, ConsentRecord, DataErasureRequest, User
 from .utils import (AccountError, create_account, get_profile_model, update_account, username_taken,
                     validate_admin_password)
 
@@ -198,3 +198,42 @@ class AccountProfileSerializerMixin(serializers.Serializer):
             except (AccountError, DjangoValidationError) as exc:
                 self._raise(exc)
         return instance
+
+
+# ---------------------------------------------------------------------------
+# Batch 7: audit log + DPDP
+# ---------------------------------------------------------------------------
+class AuditLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AuditLog
+        fields = '__all__'
+
+
+class ConsentRecordSerializer(serializers.ModelSerializer):
+    """POST /auth/consent/: purpose, granted, given_by (SELF / PARENT / GUARDIAN), guardian_name."""
+
+    class Meta:
+        model = ConsentRecord
+        fields = ['id', 'purpose', 'granted', 'given_by', 'guardian_name', 'policy_version', 'created_at']
+        read_only_fields = ['id', 'policy_version', 'created_at']
+
+    def validate(self, attrs):
+        user = self.context['request'].user
+        given_by = attrs.get('given_by', ConsentRecord.GivenBy.SELF)
+        if user.role == User.Role.STUDENT and given_by == ConsentRecord.GivenBy.SELF:
+            raise serializers.ValidationError(
+                {'given_by': ['For a student, consent must be given by a PARENT or GUARDIAN.']})
+        if given_by != ConsentRecord.GivenBy.SELF and not (attrs.get('guardian_name') or '').strip():
+            raise serializers.ValidationError({'guardian_name': ['Name of the parent / guardian is required.']})
+        return attrs
+
+
+class DataErasureRequestSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source='user.username', read_only=True)
+    role = serializers.CharField(source='user.role', read_only=True)
+
+    class Meta:
+        model = DataErasureRequest
+        fields = ['id', 'user', 'username', 'role', 'school', 'reason', 'status', 'processed_by', 'processed_at',
+                  'note', 'created_at']
+        read_only_fields = ['id', 'user', 'school', 'status', 'processed_by', 'processed_at', 'note', 'created_at']

@@ -52,3 +52,10 @@ API_THROTTLE_RATES = {'login': '100000/min', 'otp': '100000/min'}
 LOGGING['loggers']['school']['level'] = 'CRITICAL'  # noqa: F405
 CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'tests'}}
 
+
+# Batch 7: tasks run inside the request, a fixed test-only encryption key, no Swagger URLs.
+CELERY_BROKER_URL = ''
+CELERY_TASK_ALWAYS_EAGER = True
+FIELD_ENCRYPTION_KEY = 'dGVzdC1vbmx5LWtleS10ZXN0LW9ubHkta2V5LXRlc3Qtb25seS1rZXktdGVzdC1vbmx5LWtleS0xMjM0NTY3OA=='
+API_DOCS_ENABLED = False
+TRUST_PROXY_HEADERS = False

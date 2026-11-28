@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework_simplejwt',
     'rest_framework_simplejwt.token_blacklist',
+    'drf_spectacular',  # batch 7: Swagger / OpenAPI
     'accounts',
     'school_profile',
     'school_classroom',
@@ -109,6 +110,10 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Batch 7: one audit row per API call (written after the request's transaction ends)
+    'accounts.compliance.AuditLogMiddleware',
+    # Batch 7: Aadhaar numbers masked in replies (XXXXXXXX1234) unless admin / super admin
+    'accounts.compliance.PersonalDataMaskMiddleware',
     # Batch 6: opt-in pagination (page / page_size). Listed BEFORE SchoolScopeMiddleware so it
     # sees the reply after other schools' rows were removed.
     'school_attendance.utils.OptInPaginationMiddleware',
@@ -169,6 +174,8 @@ REST_FRAMEWORK = {
         # Batch 3: role table (accounts/access_policy.py) + school/self body checks
         'accounts.utils.RolePolicyPermission',
     ),
+    # Batch 7: Swagger / OpenAPI schema
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
 SIMPLE_JWT = {
@@ -279,10 +286,16 @@ OTP_MAX_PER_HOUR = int(env('OTP_MAX_PER_HOUR', '3'))
 OTP_MAX_ATTEMPTS = int(env('OTP_MAX_ATTEMPTS', '5'))
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'no-reply@localhost')
 
-# Cache (rate-limit counters). Per process for now; batch 8 switches to Redis.
-CACHES = {
-    'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'school-backend'},
-}
+# Cache (rate-limit counters, lockouts). Batch 7: Redis when REDIS_URL is set, so every
+# server shares the same counters; per process otherwise (single server / dev).
+REDIS_URL = env('REDIS_URL', '')
+if REDIS_URL:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.redis.RedisCache', 'LOCATION': REDIS_URL,
+                          'KEY_PREFIX': 'school', 'TIMEOUT': 300}}
+else:
+    CACHES = {
+        'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'school-backend'},
+    }
 
 # Logging: console. LOG_LEVEL=DEBUG shows the old print() output (masked).
 LOG_LEVEL = env('LOG_LEVEL', 'INFO').upper()
@@ -302,3 +315,60 @@ LOGGING = {
     },
 }
 
+
+
+# ---------------------------------------------------------------------------
+# Batch 7: background tasks, audit log, DPDP, Swagger, production
+# ---------------------------------------------------------------------------
+# Celery. Without a broker every task (e-mail, push, audit row) runs inside the request, as before.
+CELERY_BROKER_URL = env('CELERY_BROKER_URL', REDIS_URL)
+CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', '') or None
+CELERY_TASK_ALWAYS_EAGER = not CELERY_BROKER_URL
+CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_BEAT_SCHEDULE = {
+    'purge-expired-data': {'task': 'school.purge_expired_data', 'schedule': 24 * 60 * 60},
+}
+
+# Audit log (accounts_audit_log). Bodies are never stored.
+AUDIT_LOG_ENABLED = env_bool('AUDIT_LOG_ENABLED', True)
+AUDIT_LOG_METHODS = tuple(env_list('AUDIT_LOG_METHODS', 'GET,POST,PUT,PATCH,DELETE'))
+AUDIT_LOG_SKIP_PATHS = ('/health/', '/static/', '/media/', '/api/docs/', '/api/schema/')
+AUDIT_LOG_RETENTION_DAYS = int(env('AUDIT_LOG_RETENTION_DAYS', '365'))  # CERT-In: at least 180
+
+# Behind a load balancer / nginx: real client IP and HTTPS from X-Forwarded-* headers.
+TRUST_PROXY_HEADERS = env_bool('TRUST_PROXY_HEADERS', False)
+if TRUST_PROXY_HEADERS:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    REST_FRAMEWORK['NUM_PROXIES'] = int(env('NUM_PROXIES', '1'))  # throttles use the real client IP
+
+# DPDP: Aadhaar encrypted at rest (school_attendance/fields.py) and masked in replies.
+FIELD_ENCRYPTION_KEY = env('FIELD_ENCRYPTION_KEY', '')
+MASKED_RESPONSE_FIELDS = ('aadhar_card_number', 'aadhar_no', 'parent_aadhar')
+PRIVACY_POLICY_VERSION = env('PRIVACY_POLICY_VERSION', '1.0')
+
+# Swagger UI at /api/docs/ (schema at /api/schema/). On by default only with DEBUG.
+API_DOCS_ENABLED = env_bool('API_DOCS_ENABLED', DEBUG)
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'School Backend API',
+    'VERSION': '1.0.0',
+    'DESCRIPTION': 'All endpoints need a JWT (Authorize: Bearer <access_token> from /api/v1/auth/login/) '
+                   'except the public list in BATCH_2.md.',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'PREPROCESSING_HOOKS': ['school_attendance.health.only_api_v1'],
+    'DISABLE_ERRORS_AND_WARNINGS': True,  # old views have no serializer_class; the schema still builds
+}
+
+# Production hardening (only when DEBUG is off).
+CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS', '')
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    SECURE_SSL_REDIRECT = env_bool('SECURE_SSL_REDIRECT', False)  # usually done by the load balancer
+    SECURE_HSTS_SECONDS = int(env('SECURE_HSTS_SECONDS', '0'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0

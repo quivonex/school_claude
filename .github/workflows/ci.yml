@@ -1,0 +1,51 @@
+# Batch 7: runs on every push / pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: school_ci
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -proot" --health-interval=10s --health-retries=10
+    env:
+      DJANGO_SECRET_KEY: ci-only-secret
+      DJANGO_DEBUG: "False"
+      FILE_STORAGE: local
+      DB_NAME: school_ci
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: System packages (dlib, weasyprint, opencv, zbar)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake \
+            libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libgl1 libglib2.0-0 libzbar0
+      - name: Install requirements
+        run: pip install -r requirements.txt ruff
+      - name: Lint (undefined names / syntax errors)
+        run: ruff check --select F821,E9 .
+      - name: Tests (scripts/)
+        run: python scripts/run_tests.py
+      - name: Migrations are complete and apply on MySQL
+        run: |
+          python manage.py makemigrations --check --dry-run
+          python manage.py migrate --noinput
+      - name: Deploy checks
+        run: python manage.py check --deploy

@@ -28,6 +28,16 @@ def _ensure_firebase_app():
 
 
 def send_push_notification(token, title, body):
+    """
+    Batch 7: sent by the Celery worker when one is configured (returns 'queued:<id>'),
+    otherwise right away as before (returns the Firebase message id or None).
+    """
+    from school_attendance.tasks import run_task, send_push_task
+
+    return run_task(send_push_task, token, title, body)
+
+
+def send_push_now(token, title, body):
     """Sends a push notification with both notification and data payloads."""
     if not _ensure_firebase_app():
         return None
