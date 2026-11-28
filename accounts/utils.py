@@ -4,14 +4,18 @@ Shared login helpers used by every app's login/create views:
     create_account / update_account    -> rows in accounts.User (hashed password)
     authenticate                       -> check username + password (+ role)
     issue_tokens / blacklist_refresh   -> JWT access/refresh
-    IsSuperAdmin, IsSchoolAdmin, ...   -> DRF permission classes for later batches
+    IsSuperAdmin, IsSchoolAdmin, ...   -> DRF permission classes
+    OptionalJWTAuthentication          -> for public endpoints (token optional)
+    own_profile_id / audit_kwargs      -> take the acting user from the token
 """
 from django.apps import apps
 from django.contrib.auth.models import update_last_login
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.permissions import BasePermission
-from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import User
@@ -178,3 +182,50 @@ class IsSchoolAdmin(HasRole):
 
 class IsSuperAdminOrSchoolAdmin(HasRole):
     allowed_roles = ('SUPERADMIN', 'ADMIN')
+
+
+# ---------------------------------------------------------------------------
+# Batch 2: public endpoints + acting user from the token
+# ---------------------------------------------------------------------------
+class OptionalJWTAuthentication(JWTAuthentication):
+    """
+    Used on PUBLIC endpoints together with permission_classes = [AllowAny]:
+    a valid token still sets request.user, but a missing, expired or invalid
+    token never blocks the request.
+    """
+
+    def authenticate(self, request):
+        try:
+            return super().authenticate(request)
+        except (InvalidToken, AuthenticationFailed):
+            return None
+
+
+def own_profile_id(request, role):
+    """
+    If the caller is logged in with `role` (e.g. 'TEACHER'), return the id of
+    their own profile, else None. Self-service views use it so a teacher,
+    student or driver always acts as themselves:
+
+        user_id = own_profile_id(request, 'TEACHER') or request.data.get('user')
+    """
+    user = getattr(request, 'user', None)
+    if user is not None and user.is_authenticated and user.role == role:
+        return getattr(user.profile, 'pk', None)
+    return None
+
+
+def audit_kwargs(request, *fields):
+    """
+    {'created_by': request.user} (or updated_by) when the caller is an admin or
+    super admin, else {}. Use it when saving: serializer.save(**audit_kwargs(request, 'created_by'))
+    """
+    user = getattr(request, 'user', None)
+    if user is not None and user.is_authenticated and user.role in ('ADMIN', 'SUPERADMIN'):
+        return {field: user for field in fields}
+    return {}
+
+
+def is_admin(request):
+    user = getattr(request, 'user', None)
+    return bool(user and user.is_authenticated and user.role in ('ADMIN', 'SUPERADMIN'))

@@ -1,3 +1,4 @@
+from accounts.utils import audit_kwargs
 from django.forms import ValidationError
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -67,7 +68,7 @@ class ClassroomCreateAPIView(APIView):
 
             serializer = ClassroomSerializer(data=classroom_data, context={'request': request})
             if serializer.is_valid():
-                serializer.save()
+                serializer.save(**audit_kwargs(request, 'created_by'))
                     
             else:
                 return Response({
@@ -138,7 +139,7 @@ class ClassroomUpdateAPIView(APIView):
             classroom = Classroom.objects.get(id=classroom_id)
             serializer = ClassroomSerializer(classroom, data=request.data, partial=True, context={'request': request})
             if serializer.is_valid():
-                serializer.save()
+                serializer.save(**audit_kwargs(request, 'updated_by'))
                 return Response({
                     'msg': 'Classroom updated successfully',
                     'status': 'success',

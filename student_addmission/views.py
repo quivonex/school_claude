@@ -1,3 +1,5 @@
+from rest_framework.permissions import AllowAny
+from accounts.utils import OptionalJWTAuthentication
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -6,6 +8,10 @@ from .serializers import AdmissionFormSerializer
 from django.conf import settings
 
 class AdmissionFormCreateView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         serializer = AdmissionFormSerializer(data=request.data)
 

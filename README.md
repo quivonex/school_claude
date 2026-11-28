@@ -1,5 +1,7 @@
 # School Backend – Batch 1
 
+> **Batch 2 applied:** every API now needs a JWT except the public list. See **[BATCH_2.md](BATCH_2.md)** for the changes, public endpoints and the updated app status. The table in section 3 below is the batch 1 status.
+
 The old project rebuilt as a standalone repo with:
 - **one login table** (`accounts.User`, an `AbstractUser`) for super admin, admin, teacher, student, staff and driver
 - **JWT** on every login, plus `/auth/` endpoints (register, login, refresh, logout, me, change-password)

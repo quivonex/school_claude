@@ -1,3 +1,4 @@
+from accounts.utils import audit_kwargs
 from school_profile.models import schoolDetails
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -47,7 +48,7 @@ class PhoneNumberListCreateAPIView(APIView):
         serializer = PhoneNumberSerializer(data=data)
 
         if serializer.is_valid():
-            serializer.save()
+            serializer.save(**audit_kwargs(request, 'created_by'))
             return Response({
                 "msg": "Phone number stored successfully",
                 "status": "success",
@@ -129,6 +130,8 @@ class PhoneNumberUpdateAPIView(APIView):
             )
 
         phone_record.phone_number = phone_number
+        for field, user in audit_kwargs(request, 'updated_by').items():
+            setattr(phone_record, field, user)
         phone_record.save()
         serializer = PhoneNumberSerializer(phone_record)
 

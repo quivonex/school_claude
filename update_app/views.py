@@ -1,3 +1,6 @@
+from accounts.utils import own_profile_id
+from rest_framework.permissions import AllowAny
+from accounts.utils import OptionalJWTAuthentication
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -12,47 +15,52 @@ from .models import DriverAppUpdate, TeacherAppUpdate
 from .serializers import DriverUpdateSerializer, TeacherAppUpdateSerializer
 
 
-@api_view(['POST'])
-def create_app_update(request):
-    """
-    Create or update a teacher app update entry.
-    """
-    try:
-        school_id = request.data.get('school')
+class CreateAppUpdateView(APIView):
+    """Was a function view; now an APIView so JWT auth applies (batch 2)."""
 
-        if not school_id:
+    def post(self, request):
+        """
+        Create or update a teacher app update entry.
+        """
+        try:
+            school_id = request.data.get('school')
+
+            if not school_id:
+                return Response({
+                    "msg": "School ID is required.",
+                    "status": "error"
+                }, status=status.HTTP_400_BAD_REQUEST)
+
+            # Try to get an existing update for this school
+            app_update = TeacherAppUpdate.objects.filter(school_id=school_id).last()
+
+            if app_update:
+                serializer = TeacherAppUpdateSerializer(app_update, data=request.data, partial=True)
+            else:
+                serializer = TeacherAppUpdateSerializer(data=request.data)
+
+            if serializer.is_valid():
+                serializer.save()
+                return Response({
+                    "msg": "App update saved successfully.",
+                    "status": "success",
+                    "data": serializer.data
+                }, status=status.HTTP_200_OK if app_update else status.HTTP_201_CREATED)
+
             return Response({
-                "msg": "School ID is required.",
-                "status": "error"
+                "msg": "Invalid data.",
+                "status": "error",
+                "errors": serializer.errors
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        # Try to get an existing update for this school
-        app_update = TeacherAppUpdate.objects.filter(school_id=school_id).last()
-
-        if app_update:
-            serializer = TeacherAppUpdateSerializer(app_update, data=request.data, partial=True)
-        else:
-            serializer = TeacherAppUpdateSerializer(data=request.data)
-
-        if serializer.is_valid():
-            serializer.save()
+        except Exception as e:
             return Response({
-                "msg": "App update saved successfully.",
-                "status": "success",
-                "data": serializer.data
-            }, status=status.HTTP_200_OK if app_update else status.HTTP_201_CREATED)
+                "msg": str(e),
+                "status": "error"
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-        return Response({
-            "msg": "Invalid data.",
-            "status": "error",
-            "errors": serializer.errors
-        }, status=status.HTTP_400_BAD_REQUEST)
 
-    except Exception as e:
-        return Response({
-            "msg": str(e),
-            "status": "error"
-        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+create_app_update = CreateAppUpdateView.as_view()  # old name kept for urls.py
 
 
 
@@ -60,9 +68,13 @@ class GetAppUpdateView(APIView):
     """
     Retrieve the latest app update along with the teacher flag and school details.
     """
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         try:
-            teacher_id = request.data.get("teacher_id")
+            teacher_id = own_profile_id(request, "TEACHER") or request.data.get("teacher_id")
             school_id = request.data.get("school_id")
 
             if not teacher_id:
@@ -149,50 +161,55 @@ from .models import StudentAppUpdate
 from .serializers import StudentUpdateSerializer
 
 
-@api_view(['POST'])
-def create_student_app_update(request):
-    """
-    API endpoint to create or update a student app update entry based only on school.
-    If an entry with the same school exists, it will be updated.
-    """
-    school_id = request.data.get("school")
+class CreateStudentAppUpdateView(APIView):
+    """Was a function view; now an APIView so JWT auth applies (batch 2)."""
 
-    if not school_id:
-        return Response({
-            "msg": "School ID is required.",
-            "status": "error",
-            "data": {}
-        }, status=status.HTTP_400_BAD_REQUEST)
+    def post(self, request):
+        """
+        API endpoint to create or update a student app update entry based only on school.
+        If an entry with the same school exists, it will be updated.
+        """
+        school_id = request.data.get("school")
 
-    try:
-        # Find existing entry for the given school only
-        existing_entry = StudentAppUpdate.objects.filter(school_id=school_id).first()
-
-        if existing_entry:
-            serializer = StudentUpdateSerializer(existing_entry, data=request.data)
-        else:
-            serializer = StudentUpdateSerializer(data=request.data)
-
-        if serializer.is_valid():
-            serializer.save()
+        if not school_id:
             return Response({
-                "msg": "Student app update entry saved successfully.",
-                "status": "success",
-                "data": serializer.data
-            }, status=status.HTTP_200_OK if existing_entry else status.HTTP_201_CREATED)
+                "msg": "School ID is required.",
+                "status": "error",
+                "data": {}
+            }, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response({
-            "msg": "Validation failed.",
-            "status": "error",
-            "errors": serializer.errors
-        }, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            # Find existing entry for the given school only
+            existing_entry = StudentAppUpdate.objects.filter(school_id=school_id).first()
 
-    except Exception as e:
-        return Response({
-            "msg": str(e),
-            "status": "error",
-            "data": {}
-        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            if existing_entry:
+                serializer = StudentUpdateSerializer(existing_entry, data=request.data)
+            else:
+                serializer = StudentUpdateSerializer(data=request.data)
+
+            if serializer.is_valid():
+                serializer.save()
+                return Response({
+                    "msg": "Student app update entry saved successfully.",
+                    "status": "success",
+                    "data": serializer.data
+                }, status=status.HTTP_200_OK if existing_entry else status.HTTP_201_CREATED)
+
+            return Response({
+                "msg": "Validation failed.",
+                "status": "error",
+                "errors": serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        except Exception as e:
+            return Response({
+                "msg": str(e),
+                "status": "error",
+                "data": {}
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+create_student_app_update = CreateStudentAppUpdateView.as_view()  # old name kept for urls.py
 
 
 
@@ -201,9 +218,13 @@ class StudentAppUpdateView(APIView):
     """
     Retrieve the latest student app update along with the student flag and school details.
     """
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         try:
-            student_id = request.data.get("student_id")
+            student_id = own_profile_id(request, "STUDENT") or request.data.get("student_id")
             school_id = request.data.get("school_id")
 
             if not student_id:
@@ -279,50 +300,55 @@ class StudentAppUpdateView(APIView):
 
 #  Driver App
 
-@api_view(['POST'])
-def create_driver_app_update(request):
-    """
-    API endpoint to create or update a driver app update entry based only on school.
-    If an entry with the same school exists, it will be updated.
-    """
-    school_id = request.data.get("school")
+class CreateDriverAppUpdateView(APIView):
+    """Was a function view; now an APIView so JWT auth applies (batch 2)."""
 
-    if not school_id:
-        return Response({
-            "msg": "School ID is required.",
-            "status": "error",
-            "data": {}
-        }, status=status.HTTP_400_BAD_REQUEST)
+    def post(self, request):
+        """
+        API endpoint to create or update a driver app update entry based only on school.
+        If an entry with the same school exists, it will be updated.
+        """
+        school_id = request.data.get("school")
 
-    try:
-        # Find existing entry for the given school
-        existing_entry = DriverAppUpdate.objects.filter(school_id=school_id).first()
-
-        if existing_entry:
-            serializer = DriverUpdateSerializer(existing_entry, data=request.data)
-        else:
-            serializer = DriverUpdateSerializer(data=request.data)
-
-        if serializer.is_valid():
-            serializer.save()
+        if not school_id:
             return Response({
-                "msg": "Driver app update entry saved successfully.",
-                "status": "success",
-                "data": serializer.data
-            }, status=status.HTTP_200_OK if existing_entry else status.HTTP_201_CREATED)
+                "msg": "School ID is required.",
+                "status": "error",
+                "data": {}
+            }, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response({
-            "msg": "Validation failed.",
-            "status": "error",
-            "errors": serializer.errors
-        }, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            # Find existing entry for the given school
+            existing_entry = DriverAppUpdate.objects.filter(school_id=school_id).first()
 
-    except Exception as e:
-        return Response({
-            "msg": str(e),
-            "status": "error",
-            "data": {}
-        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            if existing_entry:
+                serializer = DriverUpdateSerializer(existing_entry, data=request.data)
+            else:
+                serializer = DriverUpdateSerializer(data=request.data)
+
+            if serializer.is_valid():
+                serializer.save()
+                return Response({
+                    "msg": "Driver app update entry saved successfully.",
+                    "status": "success",
+                    "data": serializer.data
+                }, status=status.HTTP_200_OK if existing_entry else status.HTTP_201_CREATED)
+
+            return Response({
+                "msg": "Validation failed.",
+                "status": "error",
+                "errors": serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        except Exception as e:
+            return Response({
+                "msg": str(e),
+                "status": "error",
+                "data": {}
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+create_driver_app_update = CreateDriverAppUpdateView.as_view()  # old name kept for urls.py
 
 
 
@@ -330,10 +356,14 @@ class DriverAppUpdateView(APIView):
     """
     Retrieve the latest driver app update along with driver flag and school details.
     """
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         try:
             school_id = request.data.get("school_id")
-            driver_id = request.data.get("driver_id")  # New field
+            driver_id = own_profile_id(request, "DRIVER") or request.data.get("driver_id")  # New field
 
             if not school_id:
                 return Response({
@@ -469,13 +499,17 @@ from .models import FCMDevice  # Replace `your_app` with your actual app name
 
 @method_decorator(csrf_exempt, name='dispatch')
 class SaveFCMTokenView(APIView):
-    permission_classes = []  # remove IsAuthenticated if you're not using auth
+    # Batch 2: login required. Teachers/students always save their own token.
 
     def post(self, request):
         try:
             token = request.data.get('token')
             teacher_user_id = request.data.get('teacher_user')
             student_user_id = request.data.get('student_user')
+            if own_profile_id(request, 'TEACHER'):
+                teacher_user_id, student_user_id = own_profile_id(request, 'TEACHER'), None
+            elif own_profile_id(request, 'STUDENT'):
+                teacher_user_id, student_user_id = None, own_profile_id(request, 'STUDENT')
 
             if not token:
                 return Response({"msg": "Token is required"}, status=status.HTTP_400_BAD_REQUEST)

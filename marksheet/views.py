@@ -1076,66 +1076,71 @@ from django.shortcuts import get_object_or_404
 # from yourapp.models import StudentProfile, schoolDetails, MarksEntry, SubjectMaster, ExamMaster  # adjust imports as needed
 
 
-@csrf_exempt
-def test_generate_marksheet_pdf(request):
-    if request.method == 'POST':
-        try:
-            data = json.loads(request.body)
+class TestGenerateMarksheetPdfView(APIView):
+    """Was a function view; now an APIView so JWT auth applies (batch 2)."""
 
-            html_content = data.get('html')
-            student_id = data.get('student_id')
-            exam_id = data.get('exam')
+    def post(self, request):
+        if request.method == 'POST':
+            try:
+                data = json.loads(request.body)
 
-            if not html_content or not student_id or not exam_id:
-                return JsonResponse({'error': 'Missing HTML, student_id or exam_id'}, status=400)
+                html_content = data.get('html')
+                student_id = data.get('student_id')
+                exam_id = data.get('exam')
 
-            # Fetch school, student, and marks
-            school = get_object_or_404(schoolDetails, flag=True, is_active=True)
-            student = get_object_or_404(StudentProfile, id=student_id)
-            exam = get_object_or_404(ExamMaster, id=exam_id)
+                if not html_content or not student_id or not exam_id:
+                    return JsonResponse({'error': 'Missing HTML, student_id or exam_id'}, status=400)
 
-            marks = MarksEntry.objects.filter(
-                student=student,
-                is_active=True,
-                exam_subject__exam=exam
-            ).select_related('exam_subject__subject')
+                # Fetch school, student, and marks
+                school = get_object_or_404(schoolDetails, flag=True, is_active=True)
+                student = get_object_or_404(StudentProfile, id=student_id)
+                exam = get_object_or_404(ExamMaster, id=exam_id)
 
-            subjects = SubjectMaster.objects.filter(is_active=True)
+                marks = MarksEntry.objects.filter(
+                    student=student,
+                    is_active=True,
+                    exam_subject__exam=exam
+                ).select_related('exam_subject__subject')
 
-            # Replace placeholders with actual values (basic ones; expand as needed)
-            html_content = html_content.replace('{{ student.name }}', student.first_name)
-            html_content = html_content.replace('{{ student.standard }}', str(student.standard))
-            html_content = html_content.replace('{{student.division }}', str(student.division))
-            html_content = html_content.replace('{{ student.roll_number }}', str(student.roll_number))
-            html_content = html_content.replace('{{ exam.name }}', exam.name)
-            html_content = html_content.replace('{{ generated_date }}', datetime.now().strftime('%d-%m-%Y'))
+                subjects = SubjectMaster.objects.filter(is_active=True)
 
-            # Optionally loop through marks and inject dynamic content
-            for mark in marks:
-                sub_name = mark.exam_subject.subject.subject_name
-                html_content = html_content.replace(f'{{{{ marks.{sub_name}.obtained }}}}', str(mark.mark_obtained))
-                html_content = html_content.replace(f'{{{{ marks.{sub_name}.total }}}}', str(mark.total_mark))
+                # Replace placeholders with actual values (basic ones; expand as needed)
+                html_content = html_content.replace('{{ student.name }}', student.first_name)
+                html_content = html_content.replace('{{ student.standard }}', str(student.standard))
+                html_content = html_content.replace('{{student.division }}', str(student.division))
+                html_content = html_content.replace('{{ student.roll_number }}', str(student.roll_number))
+                html_content = html_content.replace('{{ exam.name }}', exam.name)
+                html_content = html_content.replace('{{ generated_date }}', datetime.now().strftime('%d-%m-%Y'))
 
-            # Basic styling
-            css = CSS(string="""
-                body { font-family: sans-serif; font-size: 12px; }
-                table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-                th, td { border: 1px solid black; padding: 5px; text-align: center; }
-                th { background: #eef; }
-            """)
+                # Optionally loop through marks and inject dynamic content
+                for mark in marks:
+                    sub_name = mark.exam_subject.subject.subject_name
+                    html_content = html_content.replace(f'{{{{ marks.{sub_name}.obtained }}}}', str(mark.mark_obtained))
+                    html_content = html_content.replace(f'{{{{ marks.{sub_name}.total }}}}', str(mark.total_mark))
 
-            pdf = HTML(string=html_content).write_pdf(stylesheets=[css])
+                # Basic styling
+                css = CSS(string="""
+                    body { font-family: sans-serif; font-size: 12px; }
+                    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                    th, td { border: 1px solid black; padding: 5px; text-align: center; }
+                    th { background: #eef; }
+                """)
 
-            response = HttpResponse(pdf, content_type='application/pdf')
-            response['Content-Disposition'] = f'inline; filename=marksheet_{student_id}.pdf'
-            return response
+                pdf = HTML(string=html_content).write_pdf(stylesheets=[css])
 
-        except json.JSONDecodeError:
-            return JsonResponse({'error': 'Invalid JSON'}, status=400)
-        except Exception as e:
-            return JsonResponse({'error': str(e)}, status=500)
+                response = HttpResponse(pdf, content_type='application/pdf')
+                response['Content-Disposition'] = f'inline; filename=marksheet_{student_id}.pdf'
+                return response
 
-    return JsonResponse({'error': 'Invalid request method'}, status=405)
+            except json.JSONDecodeError:
+                return JsonResponse({'error': 'Invalid JSON'}, status=400)
+            except Exception as e:
+                return JsonResponse({'error': str(e)}, status=500)
+
+        return JsonResponse({'error': 'Invalid request method'}, status=405)
+
+
+test_generate_marksheet_pdf = TestGenerateMarksheetPdfView.as_view()  # old name kept for urls.py
 
 
 

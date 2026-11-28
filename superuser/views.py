@@ -1,3 +1,4 @@
+from accounts.utils import IsSuperAdmin
 from django.shortcuts import render
 
 # Create your views here.
@@ -13,6 +14,8 @@ class SuperAdminCreateAPIView(APIView):
     """
     Create a new SuperAdmin instance.
     """
+    permission_classes = [IsSuperAdmin]  # batch 2: super admins only
+
     def post(self, request, *args, **kwargs):
         serializer = SuperAdminSerializer(data=request.data)
         if serializer.is_valid():
@@ -34,6 +37,8 @@ class SuperAdminUpdateAPIView(APIView):
     """
     Update an existing SuperAdmin instance by email (using POST instead of PUT).
     """
+    permission_classes = [IsSuperAdmin]  # batch 2: super admins only
+
     def post(self, request, *args, **kwargs):
         # Get the email from the request data
         email = request.data.get("email")
@@ -76,6 +81,8 @@ class SuperAdminRetrieveAPIView(APIView):
     """
     Retrieve the details of a SuperAdmin instance by email (using POST instead of GET).
     """
+    permission_classes = [IsSuperAdmin]  # batch 2: super admins only
+
     def post(self, request, *args, **kwargs):
         # Get the email from the request data
         email = request.data.get("email")
@@ -389,9 +396,11 @@ from .serializers import TeacherReportingRequestSerializer
 from django.utils import timezone
 
 class TeacherReportingRequestUpdateView(APIView):
+    permission_classes = [IsSuperAdmin]  # batch 2: reviewer is the logged-in super admin
+
     def post(self, request):
         request_id = request.data.get('id')
-        reviewed_by =request.data.get('reviewed_by')
+        reviewed_by = request.user.id  # was request.data['reviewed_by']
         status_s=request.data.get('status')
         print("status_s",status_s)
         if not request_id:
@@ -417,7 +426,9 @@ class TeacherReportingRequestUpdateView(APIView):
                 "message": "Reporting request not found"
             }, status=status.HTTP_404_NOT_FOUND)
 
-        serializer = TeacherReportingRequestSerializer(reporting_request, data=request.data, partial=True)
+        data = request.data.copy()
+        data['reviewed_by'] = request.user.id
+        serializer = TeacherReportingRequestSerializer(reporting_request, data=data, partial=True)
         if serializer.is_valid():
             serializer.save()
             return Response({
@@ -616,7 +627,7 @@ from rest_framework.permissions import AllowAny
 import json
 
 class SendNotificationView(APIView):
-    permission_classes = [AllowAny]  # Allow unauthenticated requests (change as needed)
+    # Batch 2: login required (was AllowAny, which let anyone send push notifications)
 
     @method_decorator(csrf_exempt)
     def post(self, request, *args, **kwargs):

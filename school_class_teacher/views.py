@@ -1,3 +1,4 @@
+from accounts.utils import audit_kwargs
 # ============================ IMPORTS ============================
 
 # Django & REST Framework Imports
@@ -146,7 +147,7 @@ class TeacherProfileCreateView(APIView):
 
         teacher_serializer = TeacherProfileSerializer(data=data)
         if teacher_serializer.is_valid():
-            teacher_instance = teacher_serializer.save(school=school_instance)
+            teacher_instance = teacher_serializer.save(school=school_instance, **audit_kwargs(request, 'created_by'))
 
             # 🔹 Create reporting request with status "Pending"
             TeacherReportingRequest.objects.create(
@@ -195,7 +196,7 @@ class TeacherProfileUpdateView(APIView):
             print("request.data",request.data)
             serializer = TeacherProfileSerializer(teacher, data=request.data, partial=True)
             if serializer.is_valid():
-                serializer.save()
+                serializer.save(**audit_kwargs(request, 'updated_by'))
                 return Response({"message": "Teacher profile updated successfully", "data": serializer.data}, status=status.HTTP_200_OK)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         except teacherProfile.DoesNotExist:

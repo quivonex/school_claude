@@ -1,3 +1,4 @@
+from accounts.utils import audit_kwargs
 from school_profile.serializers import schoolDetailsSerializer
 from school_profile.filters import apply_filters
 from school_profile.models import schoolDetails
@@ -30,7 +31,7 @@ class SchoolLeaveCalendarCreateView(APIView):
 
         serializer = SchoolLeaveCalendarSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
+            serializer.save(**audit_kwargs(request, 'created_by'))
             return Response({
                 'msg': 'School Leave added successfully',
                 'status': 'success',
@@ -63,7 +64,7 @@ class SchoolLeaveCalendarUpdateView(APIView):
 
         serializer = SchoolLeaveCalendarSerializer(leave_app, data=request.data, partial=True)
         if serializer.is_valid():
-            serializer.save()
+            serializer.save(**audit_kwargs(request, 'updated_by'))
             return Response({
                 'msg': 'School Leave updated successfully',
                 'status': 'success',

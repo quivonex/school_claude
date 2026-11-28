@@ -1,3 +1,5 @@
+from rest_framework.permissions import AllowAny
+from accounts.utils import OptionalJWTAuthentication
 from django.forms import ValidationError
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -30,6 +32,10 @@ def send_email_with_attachment(subject, message, recipient_list, attachment_path
 
 # ✅ API for Student to Submit Admission Brochure
 class AdmissionBrochureView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         print("broucher data",request.data)
         school_id = request.data.get("school_id")
@@ -366,6 +372,10 @@ class AdminApprovalListView(APIView):
 
 # ✅ API for Parents to Check Brochure Status
 class ParentBrochureStatusView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         brochure_id = request.data.get("brochure_id")
 
@@ -418,6 +428,10 @@ class ParentBrochureStatusView(APIView):
 
 # ✅ API for Fetching Brochure by Contact Number
 class GetBrochureByContactView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         contact_number = request.data.get("contact_number")
 
@@ -558,6 +572,10 @@ class AdmissionBrochureFilterView(APIView):
 from .models import Payment
 
 class CreatePaymentAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         school_id = request.data.get('school_id')
         broucher = request.data.get('broucher')
@@ -588,6 +606,10 @@ class CreatePaymentAPIView(APIView):
 
 
 class UpdatePaymentAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         school_id = request.data.get('school')
         payment_id = request.data.get('id')
@@ -760,6 +782,10 @@ class RetrievePaymentByIdAPIView(APIView):
 
 
 class RetrievePayByBroucherIdAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         school_id = request.data.get('school')
         broucher = request.data.get('broucher')
@@ -813,6 +839,10 @@ from django.core.mail import send_mail
 import random
 
 class SendOTPView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         email = request.data.get('email')
         if not email:
@@ -870,6 +900,10 @@ from django.utils import timezone
 from datetime import timedelta
 
 class VerifyOTPView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         email = request.data.get('email')
         otp = request.data.get('otp')
@@ -1080,6 +1114,10 @@ import qrcode
 # from .models import schoolDetails  # adjust import based on your app structure
 
 class GenerateSchoolUPIQRView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     parser_classes = [JSONParser]
 
     def post(self, request, *args, **kwargs):
@@ -1279,6 +1317,10 @@ class BrochureFeeUpdateView(APIView):
 
 
 class BrochureFeeRetrieveStdView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         std = request.data.get('standard')
 
@@ -1305,6 +1347,10 @@ class BrochureFeeRetrieveStdView(APIView):
 
 
 class BrochureFeeRetrieveIdView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         id = request.data.get('id')
 

@@ -1,3 +1,4 @@
+from accounts.utils import is_admin, own_profile_id
 from django.forms import ValidationError
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -47,7 +48,10 @@ class teacher_leave_appCreateView(APIView):
     parser_classes = (MultiPartParser, FormParser, JSONParser)
 
     def post(self, request):
-        serializer = teacher_leave_appDetailsSerializer(data=request.data, context={'request': request})
+        data = request.data.copy()
+        if own_profile_id(request, 'TEACHER'):  # batch 2: a teacher applies for themselves
+            data['user'] = own_profile_id(request, 'TEACHER')
+        serializer = teacher_leave_appDetailsSerializer(data=data, context={'request': request})
         if serializer.is_valid():
             leave_type = serializer.validated_data['leave_type']
             teacher = serializer.validated_data['user']  # ForeignKey to teacherProfile
@@ -109,7 +113,7 @@ class teacher_leave_appCreateView(APIView):
 class TeacherLeaveAppRetrieveView(APIView):
     def post(self, request):
         try:
-            user_id = request.data.get("user_id")  # Get user ID from request
+            user_id = own_profile_id(request, "TEACHER") or request.data.get("user_id")  # batch 2: teacher = self
 
             if not user_id:
                 return Response(
@@ -235,16 +239,8 @@ class LeaveApprovalView(APIView):
 
         print("🔹 Request received. Checking authentication...")
         print("Request Data:", request.data)  # Print received data
-        username = request.data.get("username")
-
-        # ✅ Print to check if the username is extracted
-        print("🔹 Username:", username)
-
-        try:
-            admin = AdminProfile.objects.get(username=username)  # Ensure user is admin
-            print("✅ Admin found:", admin)
-        except AdminProfile.DoesNotExist:
-            print("❌ Admin not found")
+        # Batch 2: the approving admin is the logged-in user (was request.data['username']).
+        if not is_admin(request):
             return Response(
                 {"error": "Unauthorized access. Only admin can approve/reject leaves."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -368,7 +364,7 @@ class student_leave_appCreateView(APIView):
                 'status': 'error',
                 'msg': 'School ID is required.',
             }, status=status.HTTP_400_BAD_REQUEST)
-            student_id = request.data.get("student")
+            student_id = own_profile_id(request, "STUDENT") or request.data.get("student")  # batch 2: student = self
             print("student_id",student_id)
             
             if not student_id:
@@ -477,7 +473,7 @@ class student_leave_appCreateView(APIView):
 class student_leave_appRetrieveView(APIView):
     def post(self, request):
         try:
-            student_id = request.data.get('student')
+            student_id = own_profile_id(request, 'STUDENT') or request.data.get('student')  # batch 2: student = self
             if not student_id:
                 return Response({'leave_requests': []}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -582,7 +578,7 @@ from rest_framework.exceptions import ValidationError
 class TeacherLeaveRequestsView(APIView):
     def post(self, request):
         try:
-            teacher_id = request.data.get('teacher')
+            teacher_id = own_profile_id(request, 'TEACHER') or request.data.get('teacher')  # batch 2: teacher = self
             from_date_str = request.data.get('from_date')  # e.g., "2024-05-01"
             to_date_str = request.data.get('to_date')      # e.g., "2024-05-15"
 
@@ -679,7 +675,7 @@ class TeacherLeaveRequestsView(APIView):
 class ClassTeacherLeaveApprovalView(APIView):
     def post(self, request):
         try:
-            teacher_id = request.data.get('teacher')
+            teacher_id = own_profile_id(request, 'TEACHER') or request.data.get('teacher')  # batch 2: teacher = self
             leave_id = request.data.get('id')
             new_status = request.data.get('status')
 

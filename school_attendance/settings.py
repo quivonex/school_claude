@@ -147,18 +147,17 @@ DATABASES = {
 
 # Django REST framework + JWT
 #
-# Batch 1: every request is *authenticated* by JWT when a token is sent, and
-# every login endpoint issues tokens. The default permission stays AllowAny so
-# the existing apps keep working while the frontends switch to sending
-# "Authorization: Bearer <access_token>".
-# Batch 2 changes DEFAULT_PERMISSION_CLASSES to IsAuthenticated (and marks the
-# few public endpoints explicitly), after which every API requires a JWT.
+# Batch 2: every API needs "Authorization: Bearer <access_token>".
+# Public endpoints opt out explicitly in their view with:
+#     permission_classes = [AllowAny]
+#     authentication_classes = [OptionalJWTAuthentication]   (accounts.utils)
+# The full list of public endpoints is in BATCH_2.md.
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
-        'rest_framework.permissions.AllowAny',
+        'rest_framework.permissions.IsAuthenticated',
     ),
 }
 

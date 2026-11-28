@@ -1,3 +1,6 @@
+from accounts.utils import IsSuperAdmin
+from rest_framework.permissions import AllowAny
+from accounts.utils import OptionalJWTAuthentication
 from django.forms import ValidationError
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -268,6 +271,8 @@ class SchoolDetailsListView(APIView):
      
 
 class CreateAdminProfileView(APIView):
+    permission_classes = [IsSuperAdmin]  # batch 2: only super admins create school admins
+
     def post(self, request):
         # Ensure that the required fields are included in the request data
         serializer = AdminProfileSerializer(data=request.data)
@@ -463,6 +468,11 @@ class AdminProfilePostUpdateView(APIView):
         admin_id = request.data.get('id')  # Must send ID in the POST body
         if not admin_id:
             return Response({"error": "Admin ID is required"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # Batch 2: a super admin may update any admin, an admin only themselves.
+        if request.user.role != 'SUPERADMIN' and str(request.user.id) != str(admin_id):
+            return Response({"error": "You can only update your own admin profile."},
+                            status=status.HTTP_403_FORBIDDEN)
 
         try:
             admin = AdminProfile.objects.get(id=admin_id)
@@ -1033,6 +1043,10 @@ class RoleTabAccessRetrieveView(APIView):
 
 
 class SchoolFilterView(APIView): 
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request, *args, **kwargs):
         try:
             # Extract filters from the request body

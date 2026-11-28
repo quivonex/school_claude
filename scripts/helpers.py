@@ -112,6 +112,14 @@ class BaseAPITestCase(APITestCase):
     def unauth(self):
         self.client.credentials()
 
+    def login_as(self, username, password):
+        """Log in through /auth/login/ and send that token on every following request."""
+        res = self.client.post('/auth/login/', {'username': username, 'password': password}, format='json')
+        assert res.status_code == 200, res.data
+        token = res.data['data']['access_token']
+        self.auth(token)
+        return token
+
     def assertNoPassword(self, data):
         """Fail if a password (plain or hashed) appears anywhere in a response."""
         if isinstance(data, dict):

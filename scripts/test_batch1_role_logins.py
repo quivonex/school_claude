@@ -31,6 +31,12 @@ def is_hashed(value):
 
 
 class SuperAdminEndpointTests(BaseAPITestCase):
+    # Batch 2: superadmin create/update/retrieve need a super admin token.
+
+    def setUp(self):
+        super().setUp()
+        make_superadmin(username='root', password='Root@12345')
+        self.login_as('root', 'Root@12345')
 
     def test_create_and_login(self):
         res = self.client.post('/superuser/superadmin/create/', {
@@ -82,6 +88,9 @@ class AdminEndpointTests(BaseAPITestCase):
     def setUp(self):
         super().setUp()
         self.school = make_school()
+        # Batch 2: creating/updating school admins needs a super admin token.
+        make_superadmin(username='root', password='Root@12345')
+        self.login_as('root', 'Root@12345')
 
     def test_create_and_login(self):
         res = self.client.post('/school/adm_profile/', {
@@ -156,6 +165,9 @@ class TeacherEndpointTests(BaseAPITestCase):
     def setUp(self):
         super().setUp()
         self.school = make_school()
+        # Batch 2: profile create/update APIs need a token (school admin here).
+        make_admin(self.school, username='schooladmin', password='Admin@12345')
+        self.login_as('schooladmin', 'Admin@12345')
 
     def create_teacher(self, **overrides):
         payload = {
@@ -183,7 +195,7 @@ class TeacherEndpointTests(BaseAPITestCase):
         self.assertIn('username', res.data['error'])
         self.assertIn('password', res.data['error'])
         self.assertEqual(teacherProfile.objects.count(), 0)
-        self.assertEqual(User.objects.count(), 0)
+        self.assertEqual(User.objects.count(), 1)  # only the logged-in school admin
 
     def test_duplicate_username(self):
         self.assertEqual(self.create_teacher().status_code, 201)
@@ -261,6 +273,9 @@ class StudentEndpointTests(BaseAPITestCase):
         super().setUp()
         self.school = make_school()
         self.classroom = make_classroom(self.school, standard='5', division='A')
+        # Batch 2: profile create/update APIs need a token (school admin here).
+        make_admin(self.school, username='schooladmin', password='Admin@12345')
+        self.login_as('schooladmin', 'Admin@12345')
 
     def test_create_and_login(self):
         res = self.client.post('/student_prof/student_profile_create/', student_payload(self.school),
@@ -305,6 +320,8 @@ class StaffEndpointTests(BaseAPITestCase):
 
     def test_create_and_login(self):
         school = make_school()
+        make_admin(school, username='schooladmin', password='Admin@12345')
+        self.login_as('schooladmin', 'Admin@12345')
         res = self.client.post('/staff/staff/create/', {
             'school': school.id, 'first_name': 'Sunil', 'last_name': 'More', 'role': 'Clerk',
             'designation': 'Clerk', 'date_of_birth': '1985-01-01', 'highest_qualification': 'BCom',
@@ -335,6 +352,9 @@ class DriverEndpointTests(BaseAPITestCase):
     def setUp(self):
         super().setUp()
         self.school = make_school()
+        # Batch 2: profile create/update APIs need a token (school admin here).
+        make_admin(self.school, username='schooladmin', password='Admin@12345')
+        self.login_as('schooladmin', 'Admin@12345')
 
     def create_driver(self, **overrides):
         payload = {'name': 'Raju', 'phone': '9000000000', 'license_number': 'MH12-0001',

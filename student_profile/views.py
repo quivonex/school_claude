@@ -1,3 +1,4 @@
+from accounts.utils import audit_kwargs
 import io
 import barcode
 from django.forms import ValidationError
@@ -127,7 +128,7 @@ class StudentProfileCreateView(APIView):
         serializer = StudentProfileSerializer(data=student_data)
         if serializer.is_valid():
             
-            student_profile = serializer.save()
+            student_profile = serializer.save(**audit_kwargs(request, 'created_by'))
             qr_code_url = generate_student_qr(student_profile.id)
             # assign_roll_numbers(standard, division, school_id)
             return Response(
@@ -508,7 +509,7 @@ class UpdateStudentProfileAPIView(APIView):
         serializer = StudentProfileSerializer(student, data, partial=True)
 
         if serializer.is_valid():
-            serializer.save()  # adjust if needed
+            serializer.save(**audit_kwargs(request, 'updated_by'))  # adjust if needed
             return Response({
                 "success": True,
                 "message": "Student profile updated successfully",

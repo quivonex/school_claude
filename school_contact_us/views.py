@@ -1,3 +1,6 @@
+from accounts.utils import audit_kwargs
+from rest_framework.permissions import AllowAny
+from accounts.utils import OptionalJWTAuthentication
 
 from rest_framework import generics
 from school_profile.models import schoolDetails
@@ -33,7 +36,7 @@ class ContactUsListCreateAPIView(APIView):
         # If school exists, proceed with ContactUs creation
         serializer = ContactUsSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
+            serializer.save(**audit_kwargs(request, 'created_by'))
             return Response({
                 "msg": "Contact details created successfully",
                 "status": "success",
@@ -43,6 +46,10 @@ class ContactUsListCreateAPIView(APIView):
 
 
 class ContactUsRetrieveUpdateAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     serializer_class = ContactUsSerializer
 
     def post(self, request, *args, **kwargs):
@@ -55,8 +62,11 @@ class ContactUsRetrieveUpdateAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # If contact_us_id is provided, handle the update
+        # If contact_us_id is provided, handle the update (login required)
         if contact_us_id:
+            if not request.user or not request.user.is_authenticated:
+                return Response({"detail": "Authentication credentials were not provided."},
+                                status=status.HTTP_401_UNAUTHORIZED)
             try:
                 contact_us = ContactUs.objects.get(id=contact_us_id, school_id=school_id)
             except ContactUs.DoesNotExist:
@@ -68,7 +78,7 @@ class ContactUsRetrieveUpdateAPIView(APIView):
             # Proceed to update the ContactUs entry
             serializer = self.serializer_class(contact_us, data=request.data, partial=True, context={'request': request})
             if serializer.is_valid():
-                serializer.save()
+                serializer.save(**audit_kwargs(request, 'updated_by'))
                 return Response({
                     "msg": "Contact details updated successfully",
                     "status": "success",
@@ -120,7 +130,7 @@ class UpdateContactDetailsAPIView(APIView):
         # Update the contact_us instance using the provided data
         serializer = ContactUsSerializer(contact_us_instance, data=request.data, partial=True)
         if serializer.is_valid():
-            serializer.save()
+            serializer.save(**audit_kwargs(request, 'updated_by'))
             return Response({
                 "msg": "Contact details updated successfully",
                 "status": "success",

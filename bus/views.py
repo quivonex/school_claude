@@ -258,7 +258,7 @@ from rest_framework import status
 from django.db import transaction
 from rest_framework.permissions import AllowAny
 from accounts.models import User
-from accounts.utils import AuthError, authenticate, create_account, issue_tokens, update_account, username_taken
+from accounts.utils import AuthError, authenticate, create_account, issue_tokens, own_profile_id, update_account, username_taken
 from .models import Driver  # Adjust this based on your app structure
 
 
@@ -1808,7 +1808,7 @@ class AttendanceCreateView(APIView):
     parser_classes = (MultiPartParser, FormParser)
 
     def post(self, request, *args, **kwargs):
-        user_id = request.data.get('user')
+        user_id = own_profile_id(request, 'DRIVER') or request.data.get('user')  # batch 2: driver = self
         date = request.data.get('date')
         photo = request.FILES.get('photo')
 
@@ -1900,7 +1900,7 @@ class AttendanceUpdateView(APIView):
     parser_classes = (MultiPartParser, FormParser)
 
     def post(self, request, *args, **kwargs):
-        user_id = request.data.get('user')
+        user_id = own_profile_id(request, 'DRIVER') or request.data.get('user')  # batch 2: driver = self
         date = request.data.get('date')
         out_photo = request.FILES.get('out_photo')
         out_time_str = request.data.get('out_time')  # Extract out_time in 12-hour format
@@ -2038,7 +2038,7 @@ class AttendanceRetrieveView(APIView):
 
 class AttendanceRetrivebydateView(APIView):
     def post(self, request, *args, **kwargs):
-        user_id = request.data.get('user')
+        user_id = own_profile_id(request, 'DRIVER') or request.data.get('user')  # batch 2: driver = self
         attendance_date = request.data.get('date')
 
         if not user_id:

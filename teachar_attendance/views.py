@@ -1,3 +1,4 @@
+from accounts.utils import own_profile_id
 from collections import defaultdict
 from sqlite3 import IntegrityError
 from django.forms import ValidationError
@@ -36,7 +37,7 @@ class AttendanceCreateView(APIView):
     parser_classes = (MultiPartParser, FormParser)
 
     def post(self, request, *args, **kwargs):
-        user_id = request.data.get('user')
+        user_id = own_profile_id(request, 'TEACHER') or request.data.get('user')  # batch 2: teacher = self
         date = request.data.get('date')
         photo = request.FILES.get('photo')
 
@@ -154,7 +155,7 @@ class AttendanceUpdateView(APIView):
     parser_classes = (MultiPartParser, FormParser)
 
     def post(self, request, *args, **kwargs):
-        user_id = request.data.get('user')
+        user_id = own_profile_id(request, 'TEACHER') or request.data.get('user')  # batch 2: teacher = self
         date = request.data.get('date')
         out_photo = request.FILES.get('out_photo')
         out_time_str = request.data.get('out_time')  # Extract out_time in 12-hour format
@@ -297,7 +298,7 @@ class AttendanceRetrieveView(APIView):
 
 class AttendanceRetrivebydateView(APIView):
     def post(self, request, *args, **kwargs):
-        user_id = request.data.get('user')
+        user_id = own_profile_id(request, 'TEACHER') or request.data.get('user')  # batch 2: teacher = self
         attendance_date = request.data.get('date')
 
         if not user_id:

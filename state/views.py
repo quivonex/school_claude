@@ -1,3 +1,5 @@
+from rest_framework.permissions import AllowAny
+from accounts.utils import OptionalJWTAuthentication
 from django.shortcuts import render
 
 # Create your views here.
@@ -49,6 +51,10 @@ class StateUpdateAPIView(APIView):
 
 # RETRIEVE SINGLE
 class StateRetrieveAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         state_id = request.data.get('id')
         state_instance = get_object_or_404(State, id=state_id)
@@ -62,6 +68,10 @@ class StateRetrieveAPIView(APIView):
 
 # RETRIEVE ALL
 class StateListActiveAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         states = State.objects.filter(is_active=True,flag=True).order_by('state_name')
         serializer = StateSerializer(states, many=True)
@@ -73,6 +83,10 @@ class StateListActiveAPIView(APIView):
 
 # RETRIEVE ALL
 class StateListAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         states = State.objects.filter(flag=True).order_by('state_name')
         serializer = StateSerializer(states, many=True)
@@ -175,6 +189,10 @@ class DistrictUpdateAPIView(APIView):
 
 # RETRIEVE SINGLE
 class DistrictRetrieveAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         district_id = request.data.get('id')
         district_instance = get_object_or_404(District, id=district_id)
@@ -188,6 +206,10 @@ class DistrictRetrieveAPIView(APIView):
 
 # RETRIEVE ALL
 class DistrictListActiveAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         districts = District.objects.filter(is_active=True, flag=True).order_by('district_name')
         serializer = DistrictSerializer(districts, many=True)
@@ -198,6 +220,10 @@ class DistrictListActiveAPIView(APIView):
         }, status=status.HTTP_200_OK)
 
 class DistrictListAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         districts = District.objects.filter(flag=True).order_by('district_name')
         serializer = DistrictSerializer(districts, many=True)
@@ -274,6 +300,10 @@ class TalukaUpdateAPIView(APIView):
 
 # RETRIEVE SINGLE
 class TalukaRetrieveAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         taluka_id = request.data.get('id')
         taluka_instance = get_object_or_404(Taluka, id=taluka_id)
@@ -283,6 +313,10 @@ class TalukaRetrieveAPIView(APIView):
 
 # RETRIEVE ALL
 class TalukaListAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         talukas = Taluka.objects.filter(flag=True).order_by('taluka_name')
         serializer = TalukaSerializer(talukas, many=True)
@@ -290,6 +324,10 @@ class TalukaListAPIView(APIView):
 
 
 class TalukaListActiveAPIView(APIView):
+    # Public endpoint (no login needed) - see BATCH_2.md
+    permission_classes = [AllowAny]
+    authentication_classes = [OptionalJWTAuthentication]
+
     def post(self, request):
         talukas = Taluka.objects.filter(is_active=True, flag=True).order_by('taluka_name')
         serializer = TalukaSerializer(talukas, many=True)
