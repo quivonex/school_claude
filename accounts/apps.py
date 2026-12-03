@@ -58,6 +58,12 @@ class AccountsConfig(AppConfig):
             model = self.apps.get_model(label)
             pre_save.connect(guard, sender=model, dispatch_uid=f'closed_year_save_{label}')
             pre_delete.connect(guard, sender=model, dispatch_uid=f'closed_year_delete_{label}')
+        # Batch 9: competitive exams, sports and historical results declare `_year_path`
+        from school_attendance.closed_year import guard_year_path, year_path_models
+        for model in year_path_models(self.apps):
+            label = model._meta.label
+            pre_save.connect(guard_year_path, sender=model, dispatch_uid=f'closed_year_path_save_{label}')
+            pre_delete.connect(guard_year_path, sender=model, dispatch_uid=f'closed_year_path_delete_{label}')
 
         # Batch 7: a masked Aadhaar sent back unchanged (XXXXXXXX1234, e.g. a teacher saving a
         # form they loaded) keeps the stored number instead of failing validation.

@@ -196,3 +196,10 @@ class Timetable(models.Model):
 
 
 # ///////////////////////////////////////////////////////////////////////////////////////////////////////
+
+# ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+# Batch 9: finalized / historical results, grading, imports, marksheet documents (marksheet/history_models.py)
+from .history_models import (  # noqa: E402,F401
+    FinalAcademicResult, FinalAcademicResultRevision, FinalAcademicResultSubject, GradingScheme,
+    HistoricalImportJob, HistoricalMarksheetDocument,
+)

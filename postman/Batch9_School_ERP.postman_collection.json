@@ -1,0 +1,6299 @@
+{
+  "info": {
+    "name": "School ERP - Batch 9 (competitive exams, sports, historical results)",
+    "description": "Every Batch 9 endpoint. Run \"Login\" first. No real credentials are stored; fill the environment variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login (sets access_token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"{{username}}\", \"password\": \"{{password}}\"}"
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login",
+                ""
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = pm.response.json();",
+                  "if (d && d.data && d.data.access_token) { pm.environment.set('access_token', d.data.access_token); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Competitive exams",
+      "item": [
+        {
+          "name": "master/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/master/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "master",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/master/create/ {\"exam_name\": \"NMMS\", \"exam_code\": \"NMMS\", \"exam_category\": \"SCHOLARSHIP\"}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"exam_name\": \"NMMS\",\n  \"exam_code\": \"NMMS\",\n  \"exam_category\": \"SCHOLARSHIP\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "master/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/master/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "master",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "MasterRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "master/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/master/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "master",
+                "list",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/master/list/ {\"search\": \"olymp\", \"exam_category\": \"OLYMPIAD\", \"is_active\": true}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"search\": \"olymp\",\n  \"exam_category\": \"OLYMPIAD\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "master/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/master/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "master",
+                "update",
+                ""
+              ]
+            },
+            "description": "MasterUpdateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "master/status/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/master/status/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "master",
+                "status",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/master/status/ {\"id\": 3, \"is_active\": false} -> activate / deactivate (never deleted).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 3,\n  \"is_active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "exam/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/exam/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "exam",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/exam/create/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academic_year_id\": 2,\n  \"exam_master_id\": 1,\n  \"exam_title\": \"NMMS 2026\",\n  \"exam_level\": \"STATE\",\n  \"exam_date\": \"2026-12-20\",\n  \"registration_start_date\": \"2026-09-01\",\n  \"registration_end_date\": \"2026-10-15\",\n  \"eligible_standards\": [\n    \"8\"\n  ],\n  \"exam_fee\": \"100.00\",\n  \"qualifying_marks\": \"40\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "exam/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/exam/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "exam",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "ExamRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "exam/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/exam/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "exam",
+                "list",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/exam/list/ {\"academic_year_id\": 2, \"status\": \"REGISTRATION_OPEN\", \"search\": \"NMMS\"}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academic_year_id\": 2,\n  \"status\": \"REGISTRATION_OPEN\",\n  \"search\": \"NMMS\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "exam/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/exam/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "exam",
+                "update",
+                ""
+              ]
+            },
+            "description": "ExamUpdateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "exam/status/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/exam/status/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "exam",
+                "status",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/exam/status/ {\"id\": 5, \"status\": \"REGISTRATION_OPEN\"} (allowed transitions only).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 5,\n  \"status\": \"REGISTRATION_OPEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "paper/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/paper/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "paper",
+                "create",
+                ""
+              ]
+            },
+            "description": "PaperCreateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paper_name\": \"\",\n  \"total_marks\": \"0.00\",\n  \"competitive_exam_id\": \"{{competitive_exam_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "paper/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/paper/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "paper",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "PaperRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "paper/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/paper/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "paper",
+                "list",
+                ""
+              ]
+            },
+            "description": "PaperListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": \"{{competitive_exam_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "paper/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/paper/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "paper",
+                "update",
+                ""
+              ]
+            },
+            "description": "PaperUpdateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "registration/eligible-students/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/registration/eligible-students/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "registration",
+                "eligible-students",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/registration/eligible-students/ {\"competitive_exam_id\": 5, \"classroom_id\": 8?}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": \"{{competitive_exam_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "registration/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/registration/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "registration",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/registration/create/ {\"competitive_exam_id\": 5, \"student_id\": 12}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": 5,\n  \"student_id\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "registration/bulk-create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/registration/bulk-create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "registration",
+                "bulk-create",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/registration/bulk-create/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": 5,\n  \"student_ids\": [\n    12,\n    13\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "registration/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/registration/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "registration",
+                "list",
+                ""
+              ]
+            },
+            "description": "RegistrationListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "registration/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/registration/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "registration",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "RegistrationRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "registration/approve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/registration/approve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "registration",
+                "approve",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/registration/approve/ {\"id\": 9, \"approve\": true | false, \"remarks\": \"...\"}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"approve\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "registration/cancel/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/registration/cancel/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "registration",
+                "cancel",
+                ""
+              ]
+            },
+            "description": "RegistrationCancelView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"remarks\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "registration/fee/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/registration/fee/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "registration",
+                "fee",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/registration/fee/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 9,\n  \"payment_status\": \"PAID\",\n  \"amount\": \"100.00\",\n  \"payment_reference\": \"RCPT-2026-117\",\n  \"payment_date\": \"2026-09-05\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "registration/attendance/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/registration/attendance/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "registration",
+                "attendance",
+                ""
+              ]
+            },
+            "description": "RegistrationAttendanceView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"registration_status\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "hall-ticket/generate/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/hall-ticket/generate/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "hall-ticket",
+                "generate",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/hall-ticket/generate/ {\"competitive_exam_id\": 5, \"registration_ids\": [9, 10]?}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": \"{{competitive_exam_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "hall-ticket/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/hall-ticket/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "hall-ticket",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "HallTicketRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "hall-ticket/download/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/hall-ticket/download/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "hall-ticket",
+                "download",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/hall-ticket/download/ {\"id\": 9} -> PDF (the uploaded external file if there is one).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "hall-ticket/upload/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/hall-ticket/upload/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "hall-ticket",
+                "upload",
+                ""
+              ]
+            },
+            "description": "POST (multipart) competitive_exam/hall-ticket/upload/ id=9, file=<pdf|jpg|png> (external hall ticket).",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "id",
+                  "value": "{{record_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "marks/entry/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/marks/entry/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "marks",
+                "entry",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/marks/entry/  (also marks/bulk-entry/)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": 5,\n  \"entries\": [\n    {\n      \"registration_id\": 9,\n      \"paper_id\": 2,\n      \"marks_obtained\": \"78.5\"\n    },\n    {\n      \"registration_id\": 10,\n      \"paper_id\": 2,\n      \"is_absent\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "marks/bulk-entry/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/marks/bulk-entry/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "marks",
+                "bulk-entry",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/marks/entry/  (also marks/bulk-entry/)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": 5,\n  \"entries\": [\n    {\n      \"registration_id\": 9,\n      \"paper_id\": 2,\n      \"marks_obtained\": \"78.5\"\n    },\n    {\n      \"registration_id\": 10,\n      \"paper_id\": 2,\n      \"is_absent\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "marks/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/marks/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "marks",
+                "list",
+                ""
+              ]
+            },
+            "description": "MarksListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": \"{{competitive_exam_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/preview/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/preview/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "preview",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/result/preview/ {\"competitive_exam_id\": 5} -> calculated results, nothing saved.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/calculate/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/calculate/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "calculate",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/result/calculate/ -> saves DRAFT results (verified / published ones are kept).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": \"{{competitive_exam_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/verify/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/verify/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "verify",
+                ""
+              ]
+            },
+            "description": "ResultVerifyView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": \"{{competitive_exam_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/publish/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/publish/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "publish",
+                ""
+              ]
+            },
+            "description": "ResultPublishView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": \"{{competitive_exam_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/correct/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/correct/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "correct",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/result/correct/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 31,\n  \"reason\": \"Re-evaluation letter 12/2026\",\n  \"paper_marks\": [\n    {\n      \"paper_id\": 2,\n      \"marks_obtained\": \"81\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/withhold/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/withhold/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "withhold",
+                ""
+              ]
+            },
+            "description": "ResultWithholdView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/external/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/external/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "external",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/result/external/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"registration_id\": 9,\n  \"external_result_reference\": \"MSCE merit list 2027 p.14\",\n  \"district_rank\": 12,\n  \"qualification_status\": \"QUALIFIED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/document-upload/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/document-upload/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "document-upload",
+                ""
+              ]
+            },
+            "description": "POST (multipart) competitive_exam/result/document-upload/ id=31, file=<pdf|jpg|png>.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "id",
+                  "value": "{{record_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "result/document-download/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/document-download/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "document-download",
+                ""
+              ]
+            },
+            "description": "ResultDocumentDownloadView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "list",
+                ""
+              ]
+            },
+            "description": "ResultListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "ResultRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/revisions/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/result/revisions/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "result",
+                "revisions",
+                ""
+              ]
+            },
+            "description": "ResultRevisionsView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "merit-list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/merit-list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "merit-list",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/merit-list/ {\"competitive_exam_id\": 5, \"include_unpublished\": false}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"competitive_exam_id\": 5,\n  \"include_unpublished\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "achievement/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/achievement/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "achievement",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST (JSON or multipart with certificate_file) competitive_exam/achievement/create/",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "achievement_type",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "award_name",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "achievement_date",
+                  "value": "2026-12-01",
+                  "type": "text"
+                },
+                {
+                  "key": "academic_year_id",
+                  "value": "{{academic_year_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "student_id",
+                  "value": "{{student_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "achievement/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/achievement/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "achievement",
+                "update",
+                ""
+              ]
+            },
+            "description": "AchievementUpdateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "achievement/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/achievement/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "achievement",
+                "list",
+                ""
+              ]
+            },
+            "description": "AchievementListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "achievement/certificate-upload/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/achievement/certificate-upload/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "achievement",
+                "certificate-upload",
+                ""
+              ]
+            },
+            "description": "POST (multipart) competitive_exam/achievement/certificate-upload/ id=4, certificate_file=<pdf|jpg|png>",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "id",
+                  "value": "{{record_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "certificate_file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "achievement/certificate-download/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/achievement/certificate-download/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "achievement",
+                "certificate-download",
+                ""
+              ]
+            },
+            "description": "CertificateDownloadView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "student/history/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/student/history/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "student",
+                "history",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/student/history/ {\"student_id\": 12, \"academic_year_id\": 2?}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"{{student_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "report/year/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/report/year/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "report",
+                "year",
+                ""
+              ]
+            },
+            "description": "POST competitive_exam/report/year/ {\"academic_year_id\": 2, \"format\": \"xlsx\"?} (JSON, csv, xlsx or pdf).",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "dashboard/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/competitive_exam/dashboard/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "competitive_exam",
+                "dashboard",
+                ""
+              ]
+            },
+            "description": "DashboardView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sports management",
+      "item": [
+        {
+          "name": "sport/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/sport/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "sport",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST sports_management/sport/create/ {\"sport_name\": \"Kabaddi\", \"sport_code\": \"KBD\", \"scoring_format\": \"POINTS\",",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sport_name\": \"Kabaddi\",\n  \"sport_code\": \"KBD\",\n  \"scoring_format\": \"POINTS\",\n  \"participation_type\": \"TEAM\",\n  \"minimum_players\": 7,\n  \"maximum_players\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "sport/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/sport/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "sport",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "SportRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "sport/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/sport/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "sport",
+                "list",
+                ""
+              ]
+            },
+            "description": "SportListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "sport/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/sport/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "sport",
+                "update",
+                ""
+              ]
+            },
+            "description": "SportUpdateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "sport/status/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/sport/status/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "sport",
+                "status",
+                ""
+              ]
+            },
+            "description": "POST sports_management/sport/status/ {\"id\": 2, \"is_active\": false} (deactivate; never deleted).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 2,\n  \"is_active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ground/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/ground/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "ground",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST (JSON or multipart with ground_image) sports_management/ground/create/",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "ground_name",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "ground_code",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "ground/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/ground/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "ground",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "GroundRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ground/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/ground/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "ground",
+                "list",
+                ""
+              ]
+            },
+            "description": "GroundListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ground/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/ground/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "ground",
+                "update",
+                ""
+              ]
+            },
+            "description": "GroundUpdateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ground/status/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/ground/status/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "ground",
+                "status",
+                ""
+              ]
+            },
+            "description": "POST sports_management/ground/status/ {\"id\": 3, \"is_active\": false} or {\"id\": 3, \"availability_status\": \"UNAVAILABLE\"}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 3,\n  \"is_active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ground/availability/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/ground/availability/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "ground",
+                "availability",
+                ""
+              ]
+            },
+            "description": "POST sports_management/ground/availability/ {\"ground_id\": 3, \"date\": \"2026-12-10\", \"start_time\": \"16:00\", \"end_time\": \"17:30\"}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ground_id\": 3,\n  \"date\": \"2026-12-10\",\n  \"start_time\": \"16:00\",\n  \"end_time\": \"17:30\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ground/maintenance/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/ground/maintenance/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "ground",
+                "maintenance",
+                "create",
+                ""
+              ]
+            },
+            "description": "MaintenanceCreateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ground_id\": \"{{ground_id}}\",\n  \"start_date\": \"2026-12-01\",\n  \"end_date\": \"2026-12-01\",\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ground/maintenance/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/ground/maintenance/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "ground",
+                "maintenance",
+                "list",
+                ""
+              ]
+            },
+            "description": "MaintenanceListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "ground/maintenance/status/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/ground/maintenance/status/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "ground",
+                "maintenance",
+                "status",
+                ""
+              ]
+            },
+            "description": "MaintenanceStatusView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"status\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "booking/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/booking/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "booking",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST sports_management/booking/create/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ground_id\": 3,\n  \"booking_date\": \"2026-12-10\",\n  \"start_time\": \"16:00\",\n  \"end_time\": \"17:30\",\n  \"booking_purpose\": \"PRACTICE\",\n  \"sport_id\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "booking/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/booking/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "booking",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "BookingRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "booking/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/booking/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "booking",
+                "list",
+                ""
+              ]
+            },
+            "description": "BookingListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "booking/confirm/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/booking/confirm/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "booking",
+                "confirm",
+                ""
+              ]
+            },
+            "description": "BookingConfirmView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "booking/cancel/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/booking/cancel/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "booking",
+                "cancel",
+                ""
+              ]
+            },
+            "description": "BookingCancelView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"remarks\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "booking/calendar/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/booking/calendar/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "booking",
+                "calendar",
+                ""
+              ]
+            },
+            "description": "POST sports_management/booking/calendar/ {\"date_from\": \"2026-12-01\", \"date_to\": \"2026-12-31\", \"ground_id\": 3?}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_from\": \"2026-12-01\",\n  \"date_to\": \"2026-12-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "team/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/team/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "team",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST (JSON or multipart with team_logo) sports_management/team/create/",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "academic_year_id",
+                  "value": "2",
+                  "type": "text"
+                },
+                {
+                  "key": "sport_id",
+                  "value": "1",
+                  "type": "text"
+                },
+                {
+                  "key": "team_name",
+                  "value": "U14 Boys",
+                  "type": "text"
+                },
+                {
+                  "key": "team_code",
+                  "value": "U14B",
+                  "type": "text"
+                },
+                {
+                  "key": "team_category",
+                  "value": "AGE_GROUP",
+                  "type": "text"
+                },
+                {
+                  "key": "age_group",
+                  "value": "Under 14",
+                  "type": "text"
+                },
+                {
+                  "key": "gender_category",
+                  "value": "BOYS",
+                  "type": "text"
+                },
+                {
+                  "key": "coach_id",
+                  "value": "7",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "team/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/team/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "team",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "TeamRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "team/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/team/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "team",
+                "list",
+                ""
+              ]
+            },
+            "description": "TeamListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "team/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/team/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "team",
+                "update",
+                ""
+              ]
+            },
+            "description": "TeamUpdateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "team/status/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/team/status/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "team",
+                "status",
+                ""
+              ]
+            },
+            "description": "TeamStatusView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"is_active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "team/roles/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/team/roles/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "team",
+                "roles",
+                ""
+              ]
+            },
+            "description": "POST sports_management/team/roles/ {\"id\": 4, \"captain_id\": 51, \"vice_captain_id\": 52, \"coach_id\": 7}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 4,\n  \"captain_id\": 51,\n  \"vice_captain_id\": 52,\n  \"coach_id\": 7\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "team/history/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/team/history/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "team",
+                "history",
+                ""
+              ]
+            },
+            "description": "TeamHistoryView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "team-member/add/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/team-member/add/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "team-member",
+                "add",
+                ""
+              ]
+            },
+            "description": "POST sports_management/team-member/add/ {\"team_id\": 4, \"players\": [{\"student_id\": 51, \"jersey_number\": \"7\"}]}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"team_id\": 4,\n  \"players\": [\n    {\n      \"student_id\": 51,\n      \"jersey_number\": \"7\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "team-member/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/team-member/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "team-member",
+                "list",
+                ""
+              ]
+            },
+            "description": "MemberListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "team-member/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/team-member/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "team-member",
+                "update",
+                ""
+              ]
+            },
+            "description": "MemberUpdateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "team-member/remove/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/team-member/remove/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "team-member",
+                "remove",
+                ""
+              ]
+            },
+            "description": "POST sports_management/team-member/remove/ {\"id\": 90, \"remarks\": \"Left the school\"} - history is kept.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"remarks\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST sports_management/tournament/create/ {\"academic_year_id\": 2, \"sport_id\": 1, \"tournament_name\": \"Inter-house Kabaddi\",",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academic_year_id\": 2,\n  \"sport_id\": 1,\n  \"tournament_name\": \"Inter-house Kabaddi\",\n  \"tournament_code\": \"IHK26\",\n  \"tournament_type\": \"LEAGUE\",\n  \"start_date\": \"2026-12-01\",\n  \"end_date\": \"2026-12-15\",\n  \"points_for_win\": 2,\n  \"points_for_draw\": 1,\n  \"tie_breakers\": [\n    \"points\",\n    \"score_difference\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "TournamentRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "list",
+                ""
+              ]
+            },
+            "description": "TournamentListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "update",
+                ""
+              ]
+            },
+            "description": "TournamentUpdateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/status/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/status/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "status",
+                ""
+              ]
+            },
+            "description": "TournamentStatusView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"status\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/team-register/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/team-register/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "team-register",
+                ""
+              ]
+            },
+            "description": "POST sports_management/tournament/team-register/ {\"tournament_id\": 3, \"team_id\": 4, \"group_name\": \"A\"}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tournament_id\": 3,\n  \"team_id\": 4,\n  \"group_name\": \"A\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/roster-confirm/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/roster-confirm/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "roster-confirm",
+                ""
+              ]
+            },
+            "description": "POST sports_management/tournament/roster-confirm/ {\"id\": <team registration id>, \"team_member_ids\": [90, 91]}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"team_member_ids\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/individual-register/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/individual-register/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "individual-register",
+                ""
+              ]
+            },
+            "description": "IndividualRegisterView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\",\n  \"student_id\": \"{{student_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/participant-decision/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/participant-decision/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "participant-decision",
+                ""
+              ]
+            },
+            "description": "POST sports_management/tournament/participant-decision/ {\"id\": 8, \"participant_type\": \"TEAM\", \"registration_status\": \"APPROVED\"}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 8,\n  \"participant_type\": \"TEAM\",\n  \"registration_status\": \"APPROVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/participants/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/participants/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "participants",
+                ""
+              ]
+            },
+            "description": "ParticipantListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/allocate/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/allocate/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "allocate",
+                ""
+              ]
+            },
+            "description": "POST sports_management/tournament/allocate/ {\"tournament_id\": 3, \"entries\": [{\"registration_id\": 8, \"group_name\": \"A\", \"seed\": 1}]}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tournament_id\": 3,\n  \"entries\": [\n    {\n      \"registration_id\": 8,\n      \"group_name\": \"A\",\n      \"seed\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/standings/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/standings/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "standings",
+                ""
+              ]
+            },
+            "description": "StandingsView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tournament/leaderboard/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/tournament/leaderboard/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "tournament",
+                "leaderboard",
+                ""
+              ]
+            },
+            "description": "LeaderboardView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tournament_id\": \"{{tournament_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "fixture/generate/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/fixture/generate/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "fixture",
+                "generate",
+                ""
+              ]
+            },
+            "description": "POST sports_management/fixture/generate/ {\"tournament_id\": 3} (league / round robin / groups / knockout).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tournament_id\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "match/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/match/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "match",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST sports_management/match/create/ {\"tournament_id\": 3, \"team_a_registration_id\": 8, \"team_b_registration_id\": 9,",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tournament_id\": 3,\n  \"team_a_registration_id\": 8,\n  \"team_b_registration_id\": 9,\n  \"ground_id\": 2,\n  \"match_date\": \"2026-12-05\",\n  \"start_time\": \"09:00\",\n  \"end_time\": \"10:30\",\n  \"round_name\": \"Round 1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "match/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/match/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "match",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "MatchRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "match/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/match/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "match",
+                "list",
+                ""
+              ]
+            },
+            "description": "MatchListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "match/reschedule/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/match/reschedule/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "match",
+                "reschedule",
+                ""
+              ]
+            },
+            "description": "MatchRescheduleView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"match_date\": \"2026-12-01\",\n  \"start_time\": \"10:00\",\n  \"end_time\": \"10:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "match/status/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/match/status/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "match",
+                "status",
+                ""
+              ]
+            },
+            "description": "MatchStatusView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"match_status\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "match/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/match/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "match",
+                "update",
+                ""
+              ]
+            },
+            "description": "POST sports_management/match/update/ {\"id\": 15, \"referee\": \"Mr. Kale\"} (referee assignment, notes).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 15,\n  \"referee\": \"Mr. Kale\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/score-entry/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/result/score-entry/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "result",
+                "score-entry",
+                ""
+              ]
+            },
+            "description": "POST sports_management/result/score-entry/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"match_id\": 15,\n  \"team_a_score\": 2,\n  \"team_b_score\": 1,\n  \"result_type\": \"WIN\",\n  \"winner_team_id\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/verify/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/result/verify/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "result",
+                "verify",
+                ""
+              ]
+            },
+            "description": "ResultVerifyView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/publish/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/result/publish/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "result",
+                "publish",
+                ""
+              ]
+            },
+            "description": "ResultPublishView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/correct/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/result/correct/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "result",
+                "correct",
+                ""
+              ]
+            },
+            "description": "ResultCorrectView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/result/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "result",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "ResultRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "result/revisions/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/result/revisions/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "result",
+                "revisions",
+                ""
+              ]
+            },
+            "description": "ResultRevisionsView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "award/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/award/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "award",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST (JSON or multipart with certificate) sports_management/award/create/",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "academic_year_id",
+                  "value": "2",
+                  "type": "text"
+                },
+                {
+                  "key": "tournament_id",
+                  "value": "3",
+                  "type": "text"
+                },
+                {
+                  "key": "award_category",
+                  "value": "WINNER",
+                  "type": "text"
+                },
+                {
+                  "key": "team_id",
+                  "value": "4",
+                  "type": "text"
+                },
+                {
+                  "key": "medal_type",
+                  "value": "GOLD",
+                  "type": "text"
+                },
+                {
+                  "key": "award_date",
+                  "value": "2026-12-15",
+                  "type": "text"
+                },
+                {
+                  "key": "trophy_name",
+                  "value": "Inter-house Kabaddi Trophy",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "award/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/award/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "award",
+                "update",
+                ""
+              ]
+            },
+            "description": "Also revokes an award: {\"id\": 5, \"is_active\": false, \"remarks\": \"...\"} (never deleted).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 5,\n  \"is_active\": false,\n  \"remarks\": \"...\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "award/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/award/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "award",
+                "list",
+                ""
+              ]
+            },
+            "description": "AwardListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "award/certificate-upload/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/award/certificate-upload/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "award",
+                "certificate-upload",
+                ""
+              ]
+            },
+            "description": "AwardCertificateUploadView",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "id",
+                  "value": "{{record_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "certificate",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "award/certificate-download/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/award/certificate-download/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "award",
+                "certificate-download",
+                ""
+              ]
+            },
+            "description": "AwardCertificateDownloadView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "achievement/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/achievement/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "achievement",
+                "create",
+                ""
+              ]
+            },
+            "description": "AchievementCreateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"achievement_name\": \"\",\n  \"achievement_date\": \"2026-12-01\",\n  \"academic_year_id\": \"{{academic_year_id}}\",\n  \"student_id\": \"{{student_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "achievement/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/achievement/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "achievement",
+                "update",
+                ""
+              ]
+            },
+            "description": "AchievementUpdateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "achievement/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/achievement/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "achievement",
+                "list",
+                ""
+              ]
+            },
+            "description": "AchievementListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "achievement/certificate-upload/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/achievement/certificate-upload/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "achievement",
+                "certificate-upload",
+                ""
+              ]
+            },
+            "description": "AchievementCertificateUploadView",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "id",
+                  "value": "{{record_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "certificate",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "achievement/certificate-download/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/achievement/certificate-download/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "achievement",
+                "certificate-download",
+                ""
+              ]
+            },
+            "description": "AchievementCertificateDownloadView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "student/history/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/student/history/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "student",
+                "history",
+                ""
+              ]
+            },
+            "description": "StudentSportsHistoryView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"{{student_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "report/ground-utilization/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/report/ground-utilization/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "report",
+                "ground-utilization",
+                ""
+              ]
+            },
+            "description": "POST sports_management/report/ground-utilization/ {\"date_from\": \"2026-06-01\", \"date_to\": \"2027-05-31\", \"format\": \"xlsx\"?}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date_from\": \"2026-12-01\",\n  \"date_to\": \"2026-12-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "report/year-results/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/report/year-results/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "report",
+                "year-results",
+                ""
+              ]
+            },
+            "description": "YearResultsView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "report/winners/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/report/winners/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "report",
+                "winners",
+                ""
+              ]
+            },
+            "description": "WinnerReportView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "report/medals/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/report/medals/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "report",
+                "medals",
+                ""
+              ]
+            },
+            "description": "MedalReportView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "report/participation/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/report/participation/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "report",
+                "participation",
+                ""
+              ]
+            },
+            "description": "ParticipationReportView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "dashboard/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/sports_management/dashboard/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "sports_management",
+                "dashboard",
+                ""
+              ]
+            },
+            "description": "DashboardView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Historical results",
+      "item": [
+        {
+          "name": "history/grading/create/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/grading/create/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "grading",
+                "create",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/grading/create/ {\"name\": \"Board 2026\", \"passing_percentage\": \"35\",",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Board 2026\",\n  \"passing_percentage\": \"35\",\n  \"rules\": [\n    {\n      \"min_percentage\": 75,\n      \"grade\": \"A+\"\n    },\n    {\n      \"min_percentage\": 60,\n      \"grade\": \"A\"\n    }\n  ],\n  \"is_default\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/grading/update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/grading/update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "grading",
+                "update",
+                ""
+              ]
+            },
+            "description": "GradingUpdateView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/grading/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/grading/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "grading",
+                "list",
+                ""
+              ]
+            },
+            "description": "GradingListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/preview/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/preview/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "preview",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/result/preview/ (same body as result/finalize/) -> calculated rows, nothing saved.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academic_year_id\": \"{{academic_year_id}}\",\n  \"examination_id\": \"{{examination_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/finalize/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/finalize/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "finalize",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/result/finalize/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academic_year_id\": \"{{academic_year_id}}\",\n  \"examination_id\": \"{{examination_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/finalize-annual/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/finalize-annual/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "finalize-annual",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/result/finalize-annual/ {\"academic_year_id\": 2, \"exam_ids\": [7, 9]}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academic_year_id\": 2,\n  \"exam_ids\": [\n    7,\n    9\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/subject-update/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/subject-update/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "subject-update",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/result/subject-update/ {\"id\": 41, \"subjects\": [{\"subject_name\": \"Maths\", \"is_absent\": true}]}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 41,\n  \"subjects\": [\n    {\n      \"subject_name\": \"Maths\",\n      \"is_absent\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/verify/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/verify/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "verify",
+                ""
+              ]
+            },
+            "description": "VerifyView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/publish/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/publish/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "publish",
+                ""
+              ]
+            },
+            "description": "PublishView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/withhold/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/withhold/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "withhold",
+                ""
+              ]
+            },
+            "description": "WithholdView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\",\n  \"reason\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/correct/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/correct/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "correct",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/result/correct/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 41,\n  \"reason\": \"Re-totalling approved on 2027-05-02\",\n  \"subjects\": [\n    {\n      \"subject_name\": \"Maths\",\n      \"obtained_marks\": \"68\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/revisions/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/revisions/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "revisions",
+                ""
+              ]
+            },
+            "description": "RevisionsView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "list",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/result/list/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"school_id\": 1,\n  \"academic_year_id\": 5,\n  \"standard\": \"10\",\n  \"division\": \"A\",\n  \"search\": \"Rahul\",\n  \"page\": 1,\n  \"page_size\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/retrieve/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/retrieve/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "retrieve",
+                ""
+              ]
+            },
+            "description": "ResultRetrieveView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/subject-list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/subject-list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "subject-list",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/result/subject-list/ {\"academic_year_id\": 5, \"subject_name\": \"Science\", \"standard\": \"10\"}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academic_year_id\": 5,\n  \"subject_name\": \"Science\",\n  \"standard\": \"10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/student-history/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/student-history/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "student-history",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/result/student-history/ {\"student_id\": 12} -> every year, also after leaving.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/result/merit-list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/result/merit-list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "result",
+                "merit-list",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/result/merit-list/ {\"academic_year_id\": 5, \"result_type\": \"ANNUAL\", \"standard\": \"10\", \"limit\": 10}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academic_year_id\": 5,\n  \"result_type\": \"ANNUAL\",\n  \"standard\": \"10\",\n  \"limit\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/alumni/search/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/alumni/search/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "alumni",
+                "search",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/alumni/search/ {\"name\": \"Patil\", \"gr_number\": \"\", \"academic_year_id\": 3, \"standard\": \"10\"}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Patil\",\n  \"gr_number\": \"\",\n  \"academic_year_id\": 3,\n  \"standard\": \"10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/student/complete-history/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/student/complete-history/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "student",
+                "complete-history",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/student/complete-history/ {\"student_id\": 12, \"academic_year_id\": 5?}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"student_id\": \"{{student_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/marksheet/upload/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/marksheet/upload/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "marksheet",
+                "upload",
+                ""
+              ]
+            },
+            "description": "POST (multipart) marksheet/history/marksheet/upload/ academic_year_id, student_id, file=<pdf|jpg|png> (max 10 MB)",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "academic_year_id",
+                  "value": "{{academic_year_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "student_id",
+                  "value": "{{student_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "history/marksheet/generate/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/marksheet/generate/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "marksheet",
+                "generate",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/marksheet/generate/ {\"id\": <published result id>} -> PDF stored as a new version.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/marksheet/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/marksheet/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "marksheet",
+                "list",
+                ""
+              ]
+            },
+            "description": "DocumentListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/marksheet/download/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/marksheet/download/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "marksheet",
+                "download",
+                ""
+              ]
+            },
+            "description": "DocumentDownloadView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/import/template/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/import/template/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "import",
+                "template",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/import/template/ {\"import_type\": \"ACADEMIC_RESULTS\", \"format\": \"xlsx\"}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"import_type\": \"ACADEMIC_RESULTS\",\n  \"format\": \"xlsx\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/import/upload/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/import/upload/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "import",
+                "upload",
+                ""
+              ]
+            },
+            "description": "POST (multipart) marksheet/history/import/upload/",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "import_type",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": ""
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "history/import/preview/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/import/preview/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "import",
+                "preview",
+                ""
+              ]
+            },
+            "description": "ImportPreviewView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/import/confirm/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/import/confirm/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "import",
+                "confirm",
+                ""
+              ]
+            },
+            "description": "ImportConfirmView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/import/status/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/import/status/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "import",
+                "status",
+                ""
+              ]
+            },
+            "description": "ImportStatusView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/import/list/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/import/list/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "import",
+                "list",
+                ""
+              ]
+            },
+            "description": "ImportListView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/import/error-report/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/import/error-report/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "import",
+                "error-report",
+                ""
+              ]
+            },
+            "description": "ImportErrorReportView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{record_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/report/academic-performance/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/report/academic-performance/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "report",
+                "academic-performance",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/report/academic-performance/ {\"academic_year_id\": 5, \"result_type\": \"ANNUAL\", \"format\": \"pdf\"?}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academic_year_id\": \"{{academic_year_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/report/subject-performance/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/report/subject-performance/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "report",
+                "subject-performance",
+                ""
+              ]
+            },
+            "description": "SubjectPerformanceView",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academic_year_id\": \"{{academic_year_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/report/comparison/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/report/comparison/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "report",
+                "comparison",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/report/comparison/",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"last\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/report/export/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/report/export/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "report",
+                "export",
+                ""
+              ]
+            },
+            "description": "POST marksheet/history/report/export/ (result/list/ filters) + {\"format\": \"csv|xlsx|pdf\", \"include_subjects\": true}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"format\": \"csv|xlsx|pdf\",\n  \"include_subjects\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "history/dashboard/",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/marksheet/history/dashboard/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "marksheet",
+                "history",
+                "dashboard",
+                ""
+              ]
+            },
+            "description": "DashboardView",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

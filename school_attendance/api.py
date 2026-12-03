@@ -131,3 +131,22 @@ class ServiceAPIView(APIView):
 
     def handle(self, request):  # pragma: no cover - abstract
         raise NotImplementedError
+
+
+def list_page(queryset, params, serializer_class, msg, extra=None):
+    """Batch 9: paginated list reply {"results": [...], "pagination": {...}} (+ extra keys)."""
+    items, meta = paginate(queryset, params)
+    data = dict(extra or {})
+    data.update({'results': serializer_class(items, many=True).data, 'pagination': meta})
+    return success(msg, data)
+
+
+def list_rows(rows, params, msg, extra=None):
+    """Same reply for an already built Python list (reports, merged lists)."""
+    page = max(int_or_none(params.get('page')) or 1, 1)
+    size = min(max(int_or_none(params.get('page_size')) or DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE)
+    data = dict(extra or {})
+    data.update({'results': rows[(page - 1) * size: page * size],
+                 'pagination': {'count': len(rows), 'page': page, 'page_size': size,
+                                'total_pages': (len(rows) + size - 1) // size}})
+    return success(msg, data)

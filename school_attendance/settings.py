@@ -96,6 +96,8 @@ INSTALLED_APPS = [
     'state',
     'feeStucture',
     'college',
+    'competitive_exam',   # batch 9
+    'sports_management',  # batch 9
 ]
 
 # One login table for every role (super admin, admin, teacher, student, staff, driver).

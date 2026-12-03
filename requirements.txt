@@ -31,6 +31,7 @@ pyzbar==0.1.9
 weasyprint==65.1
 matplotlib==3.9.4
 num2words==0.5.14
+openpyxl==3.1.5  # batch 9: Excel import / export
 pytz==2025.2
 
 # --- Push notifications ---

@@ -403,3 +403,52 @@ def year_summary(year):
                                                                       'COMPLETE', 'LEAVE')},
         'generated_on': date.isoformat(today),
     }
+
+
+# ---------------------------------------------------------------------------
+# Batch 9: helpers shared by the competitive exam, sports and history services
+# ---------------------------------------------------------------------------
+def get_owned(request, model, pk, field='id', what=None, select=()):
+    """Row of `model` by id: field error if the id is invalid, 404 if missing, 403 if another school's."""
+    what = what or model._meta.verbose_name.capitalize()
+    value = int_or_none(pk)
+    if value is None:
+        raise field_error(field, f'A valid {field.replace("_", " ")} is required.')
+    queryset = getattr(model, 'all_objects', model._base_manager).all()
+    if select:
+        queryset = queryset.select_related(*select)
+    obj = queryset.filter(pk=value).first()
+    if obj is None:
+        raise not_found(what)
+    check_school_access(request, obj.school_id, what.lower())
+    return obj
+
+
+def is_admin_role(request):
+    return user_role(request) in ('ADMIN', 'SUPERADMIN')
+
+
+def own_teacher_id(request):
+    if user_role(request) == 'TEACHER':
+        return getattr(getattr(request.user, 'profile', None), 'pk', None)
+    return None
+
+
+def actor_of(request):
+    user = getattr(request, 'user', None)
+    return user if (user is not None and user.is_authenticated) else None
+
+
+def year_for_request(request, params, field='academic_year_id', required=False):
+    """The academic year named in the body, else the school's current year (None if neither)."""
+    if params.get(field) not in (None, ''):
+        return get_year(request, params.get(field), field=field)
+    if required:
+        raise field_error(field, f'{field} is required.')
+    school_id = resolve_school_id(request, params, required=False)
+    return current_year_of(school_id) if school_id else None
+
+
+def ensure_same_school(field, obj, school_id, what):
+    if obj is not None and obj.school_id != school_id:
+        raise field_error(field, f'The {what} belongs to another school.')

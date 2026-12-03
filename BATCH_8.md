@@ -1,12 +1,14 @@
 # Batch 8: academic years, yearly enrollment, promotion and history
 
-> **Test status, read first:** this batch was written in an environment where Django could not be installed (no network for `pip`). The following have **NOT been executed**:
-> - `manage.py check`
-> - `makemigrations --check --dry-run`
-> - `migrate --plan`
-> - the test suite
+> **Test status: verified by GitHub CI.** Commit `28f411c` (main, 2026-12-03), workflow run #3: **success**.
+> The CI workflow (`.github/workflows/ci.yml`) ran:
+> - `ruff check --select F821,E9 .`
+> - `python scripts/run_tests.py`: every test of batches 1–8, including the 58 batch 8 tests
+> - `python manage.py makemigrations --check --dry-run`: the hand-written migrations match the models
+> - `python manage.py migrate --noinput` on MySQL 8
+> - `python manage.py check --deploy`
 >
-> Only static checks ran (section 13). Run the commands in section 13 on a development machine **before** merging. The migrations were written by hand to match the models, so `makemigrations --check` is the first thing to confirm.
+> The migrations were applied to an **empty** CI database. Before migrating a real database, take a backup and run `python manage.py academic_year_report` (section 3).
 
 ## 1. What was reused (review summary)
 
@@ -309,22 +311,14 @@ It exits with code 1 if a problem is found. `--link` links rows that match exact
 ## 13. Verification
 | Check | Result |
 |---|---|
-| `ruff check --select F821,E9 .` (the CI lint) | **Passed** |
-| `python -m compileall` on the whole project | **Passed** |
-| `ruff check --select F` on every new module | **Passed** |
-| `python manage.py check` | **Not executed** (Django not installable here: no network) |
-| `python manage.py makemigrations --check --dry-run` | **Not executed** |
-| `python manage.py migrate --plan` | **Not executed** |
-| `python scripts/run_tests.py --check-migrations` (batches 1–8) | **Not executed** |
+| `ruff check --select F821,E9 .` | **Passed** (local and CI) |
+| `python scripts/run_tests.py` (batches 1–8) | **Passed** in GitHub CI on `28f411c` |
+| `python manage.py makemigrations --check --dry-run` | **Passed** in CI |
+| `python manage.py migrate` on MySQL 8 (empty database) | **Passed** in CI |
+| `python manage.py check --deploy` | **Passed** in CI |
+| Migration on a copy of real data | Not done yet; see section 3 |
 
-Run these on a development machine, against SQLite or an authorized development MySQL database only:
-```bash
-pip install -r requirements.txt
-python scripts/run_tests.py --check-migrations
-python manage.py migrate --plan
-```
-
-New tests are in `scripts/test_batch8_academic.py` (58 tests). They cover:
+New tests are in `scripts/test_batch8_academic.py` (58 tests, all passing in CI). They cover:
 - year create, validation, duplicates, overlap, historical years, super-admin school, cross-school 403;
 - one current year, transitions, close (confirm, pending decisions, pending marks), archive, super-admin reopen;
 - the closed-year lock through the older classroom update API, marks entry and enrollment update, rollback, and cascade protection;
@@ -359,7 +353,7 @@ Existing tests changed:
   - test helpers and the batch 4 tests.
 
 ## 15. Open points
-1. **Test execution (blocker):** none of the Django commands could run here (see the top of this file).
+1. **Test execution:** resolved. Every check passed in GitHub CI on `28f411c` (see the top of this file).
 2. **Frontend follow-up:** the teacher Promotion tab (section 9). The new year, enrollment and promotion screens are for a frontend batch.
 3. **Real data:** run `academic_year_report` on a copy of production first. Classrooms whose year text has no AcademicYear row stay unlinked (and editable) until the year is created. They are not locked by year closing until they are linked.
 4. **Out of scope** (batch 11): historical report cards and full historical reporting. Marks are unchanged by promotion and stay on the old class's exam subjects, so the history is already independent of the current class.

@@ -23,6 +23,7 @@ Exceptional corrections: a SUPERADMIN reopens the year (marksheet/year_reopen/, 
 required and logged), makes the correction, and closes it again.
 """
 import contextvars
+from contextlib import contextmanager
 
 from rest_framework import status
 from rest_framework.exceptions import APIException
@@ -30,6 +31,27 @@ from rest_framework.exceptions import APIException
 LOCKED_STATUSES = ('CLOSED', 'ARCHIVED')
 
 _blocked = contextvars.ContextVar('closed_year_blocked', default=None)
+_override = contextvars.ContextVar('closed_year_override', default=None)
+
+
+@contextmanager
+def closed_year_override(reason):
+    """
+    Batch 9: an audited exception to the lock (super admin historical import / correction).
+    The caller stores `reason` in its own audit row (import job, result revision); this only
+    lets the writes inside the block through. A year is never reopened silently by it.
+    """
+    if not str(reason or '').strip():
+        raise ValueError('A reason is required to change data of a closed academic year.')
+    token = _override.set(str(reason))
+    try:
+        yield
+    finally:
+        _override.reset(token)
+
+
+def override_active():
+    return _override.get() is not None
 
 
 class ClosedAcademicYearError(APIException):
@@ -83,7 +105,7 @@ def _year_status_by_label(school_id, label):
 
 
 def _check(row):
-    if row and row[0] in LOCKED_STATUSES:
+    if row and row[0] in LOCKED_STATUSES and _override.get() is None:
         _refuse(row[1])
 
 
@@ -200,3 +222,37 @@ def sync_year_reference(sender, instance, **kwargs):
     if ref is not None and ref.school_id == instance.school_id and ref.year_range in year_variants(label):
         return
     instance.academic_year_ref = resolve_year(instance.school_id, label)
+
+
+# ---------------------------------------------------------------------------
+# Batch 9: generic guard for models that declare `_year_path`
+#   _year_path = 'academic_year'                      (own FK to AcademicYear)
+#   _year_path = 'competitive_exam__academic_year'    (through a parent FK)
+# ---------------------------------------------------------------------------
+def _status_through(model, first, rest, related_id):
+    """(status, year_range) reached from a related row id along `rest`."""
+    if not related_id:
+        return None
+    field = model._meta.get_field(first)
+    related = field.related_model
+    manager = getattr(related, 'all_objects', related._base_manager)
+    path = rest if rest else None
+    if path is None:  # `first` is the AcademicYear FK itself
+        return _year_status_by_id(related_id)
+    return manager.filter(pk=related_id).values_list(f'{path}__status', f'{path}__year_range').first()
+
+
+def guard_year_path(sender, instance, **kwargs):
+    if kwargs.get('raw'):
+        return
+    path = sender._year_path
+    first, _, rest = path.partition('__')
+    _check(_status_through(sender, first, rest, getattr(instance, f'{first}_id', None)))
+    if instance.pk:
+        manager = getattr(sender, 'all_objects', sender._base_manager)
+        _check(manager.filter(pk=instance.pk).values_list(f'{path}__status', f'{path}__year_range').first())
+
+
+def year_path_models(apps):
+    """Every installed model that declares `_year_path` (batch 9 apps and marksheet history)."""
+    return [model for model in apps.get_models() if getattr(model, '_year_path', None)]

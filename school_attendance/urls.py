@@ -49,6 +49,8 @@ api_patterns = [
     path('state/', include('state.urls')),
     path('feeStucture/', include('feeStucture.urls')),
     path('college/', include('college.urls')),
+    path('competitive_exam/', include('competitive_exam.urls')),    # batch 9
+    path('sports_management/', include('sports_management.urls')),  # batch 9
 ]
 
 urlpatterns = [
