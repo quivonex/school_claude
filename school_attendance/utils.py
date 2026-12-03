@@ -179,6 +179,10 @@ class OptInPaginationMiddleware:
             items, meta = cut(list(data))
             new_data = {**meta, 'results': items}
         elif isinstance(data, dict):
+            # Batch 8: replies that paginate in the database already carry "pagination"
+            inner = data.get('data')
+            if 'pagination' in data or (isinstance(inner, dict) and 'pagination' in inner):
+                return response
             key = next((k for k in self.LIST_KEYS if isinstance(data.get(k), list)), None)
             if key is None:
                 return response

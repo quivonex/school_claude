@@ -70,11 +70,11 @@ def make_teacher(school, username='teacher1', password='Teach@12345', **extra):
     return teacherProfile.objects.create(school=school, user=user, **extra)
 
 
-def make_classroom(school, standard='5', division='A'):
+def make_classroom(school, standard='5', division='A', academic_year='2025-2026'):
     from school_classroom.models import Classroom
 
     return Classroom.objects.create(
-        school=school, academic_year='2025-2026', standard=standard,
+        school=school, academic_year=academic_year, standard=standard,
         division=division, total_students=40,
     )
 

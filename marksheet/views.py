@@ -584,51 +584,56 @@ class ExamSubjectSoftDeleteView(APIView):
 # ///////////////////////////////////////////////////////////////////////////
 from .serializers import AcademicYearSerializer
 from .models import AcademicYear
-class AcademicYearCreateView(APIView):
-    def post(self, request):
-        serializer = AcademicYearSerializer(data=request.data)
-        if serializer.is_valid():
-            serializer.save()
-            return Response({
-                "msg": "Academic year created successfully.",
-                "status": "success",
-                "data": serializer.data
-            }, status=status.HTTP_201_CREATED)
-        return Response({
-            "msg": "Validation failed.",
-            "status": "error",
-            "errors": serializer.errors
-        }, status=status.HTTP_400_BAD_REQUEST)
+# Batch 8: academic-year lifecycle
+from . import services as year_services
+from .serializers import (YearCloseSerializer, YearCreateSerializer, YearIdSerializer, YearListSerializer,
+                          YearReopenSerializer, YearStatusChangeSerializer, YearUpdateSerializer)
+from school_attendance.api import (ServiceAPIView, ServiceError, field_error, not_found, success,
+                                   validated)
+class AcademicYearCreateView(ServiceAPIView):
+    """
+    POST marksheet/year_create/
+        {"school_id": 1, "year_range": "2026-2027", "start_date": "2026-06-01",
+         "end_date": "2027-05-31", "description": "Academic Year 2026-2027"}
+    School admin: own school (school_id may be left out). Super admin: school_id required
+    ("school" is accepted for older apps). Optional: "status": "DRAFT" | "OPEN" (default OPEN),
+    "is_current": true. Duplicate label for the school -> 409; date problems -> 400 per field.
+    """
+
+    def handle(self, request):
+        data = validated(YearCreateSerializer, request.data)
+        school_id = year_services.resolve_school_id(
+            request, {'school_id': data.get('school_id') or data.get('school')})
+        if school_id is None:
+            raise field_error('school_id', 'school_id is required.')
+        year = year_services.create_year(school_id, data, request.user)
+        return success('Academic year created successfully.', AcademicYearSerializer(year).data,
+                       status.HTTP_201_CREATED)
 
 # ////////////////////////////////////////////////////////////
 
-class AcademicYearUpdateView(APIView):
-    def post(self, request):
-        year_id = request.data.get("id")
-        try:
-            instance = AcademicYear.objects.get(id=year_id)
-        except AcademicYear.DoesNotExist:
-            return Response({
-                "msg": "Academic year not found.",
-                "status": "error"
-            }, status=status.HTTP_404_NOT_FOUND)
+class AcademicYearUpdateView(ServiceAPIView):
+    """
+    POST marksheet/year_update/ {"id": 4, "description": "...", "start_date": ..., "end_date": ...}
+    Label changes only while the year is unused. Status: year_open / year_close / year_archive;
+    current year: year_set_current. Closed / archived years cannot be edited (409).
+    """
 
-        serializer = AcademicYearSerializer(instance, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response({
-                "msg": "Academic year updated successfully.",
-                "status": "success",
-                "data": serializer.data
-            }, status=status.HTTP_200_OK)
-        return Response({
-
-            "msg": "Validation failed.",
-            "status": "error",
-            "errors": serializer.errors
-        }, status=status.HTTP_400_BAD_REQUEST)
-
-
+    def handle(self, request):
+        data = validated(YearUpdateSerializer, request.data)
+        year = year_services.get_year(request, data['id'], field='id', lock=True)
+        for key in ('school', 'school_id'):
+            if data.get(key) and data[key] != year.school_id:
+                raise field_error(key, 'An academic year cannot be moved to another school.')
+        if data.get('status') and data['status'].upper() != year.status:
+            raise field_error('status', 'Use year_open, year_close or year_archive to change the status.')
+        if data.get('is_current') is False and year.is_current:
+            raise field_error('is_current', 'Make another year current with year_set_current instead.')
+        changes = {k: v for k, v in data.items() if k not in ('id', 'status', 'school', 'school_id', 'is_current')}
+        year = year_services.update_year(year, changes, request.user)
+        if data.get('is_current'):
+            year = year_services.set_current(year, request.user)
+        return success('Academic year updated successfully.', AcademicYearSerializer(year).data)
 
 class AcademicYearRetrieveView(APIView):
     def post(self, request):
@@ -649,35 +654,40 @@ class AcademicYearRetrieveView(APIView):
 
 
 
-class AcademicYearRetrieveAllView(APIView):
-    def post(self, request):
-        queryset = AcademicYear.objects.filter(is_active=True).order_by("-created_at")
-        serializer = AcademicYearSerializer(queryset, many=True)
-        return Response({
-            "msg": "All academic years retrieved successfully.",
-            "status": "success",
-            "data": serializer.data
-        }, status=status.HTTP_200_OK)
+class AcademicYearRetrieveAllView(ServiceAPIView):
+    """
+    POST marksheet/year_retrieveAll/  -> active academic years (newest first), as before.
+    Batch 8 optional filters: school_id (super admin), status, include_inactive.
+    Opt-in pagination with page / page_size (middleware), as for the other lists.
+    """
 
-class AcademicYearDeleteView(APIView):
-    def post(self, request):
-        year_id = request.data.get("id")
-        try:
-            instance = AcademicYear.objects.get(id=year_id)
-            instance.is_active = False
-            instance.save()
-            return Response({
-                "msg": "Academic year soft deleted (is_active=False).",
-                "status": "success"
-            }, status=status.HTTP_200_OK)
-        except AcademicYear.DoesNotExist:
-            return Response({
-                "msg": "Academic year not found.",
-                "status": "error"
-            }, status=status.HTTP_404_NOT_FOUND)
+    def handle(self, request):
+        data = validated(YearListSerializer, request.data)
+        queryset = AcademicYear.objects.all()
+        if not data.get('include_inactive'):
+            queryset = queryset.filter(is_active=True)
+        if data.get('school_id'):
+            queryset = queryset.filter(school_id=data['school_id'])
+        if data.get('status'):
+            queryset = queryset.filter(status=data['status'])
+        serializer = AcademicYearSerializer(queryset.order_by("-created_at"), many=True)
+        return success("All academic years retrieved successfully.", serializer.data)
 
+class AcademicYearDeleteView(ServiceAPIView):
+    """POST marksheet/year_delete/ {"id": 4} -> soft delete (is_active=False). Rows are never removed."""
 
-
+    def handle(self, request):
+        year = AcademicYear.objects.filter(id=request.data.get("id")).first()
+        if year is None:
+            raise not_found('Academic year')
+        if year.is_current:
+            raise ServiceError('The current academic year cannot be deleted.', status_code=status.HTTP_409_CONFLICT)
+        year_services.ensure_writable(year, 'details')
+        year.is_active = False
+        year.updated_by = request.user if request.user.is_authenticated else None
+        year.save(update_fields=['is_active', 'updated_by', 'updated_at'])
+        return Response({"msg": "Academic year soft deleted (is_active=False).", "status": "success"},
+                        status=status.HTTP_200_OK)
 
 # /////////////////////////////////////////////////////////
 # from rest_framework.views import APIView
@@ -1533,30 +1543,102 @@ def exam_classroom(request, exam_id, standard, division):
     return find_classroom(school, standard, division, year)
 
 
-class AcademicYearSetCurrentView(APIView):
-    """POST marksheet/year_set_current/ {"id": 4} -> this year becomes the school's CURRENT year."""
+class AcademicYearSetCurrentView(ServiceAPIView):
+    """
+    POST marksheet/year_set_current/ {"id": 4} -> this year becomes the school's CURRENT year.
+    Batch 8: only an OPEN year; switched under a row lock so a school never has two current years.
+    """
 
-    def post(self, request):
-        year = AcademicYear.all_objects.filter(id=request.data.get("id")).first()  # unscoped: clear 403 below
+    def handle(self, request):
+        data = validated(YearIdSerializer, request.data)
+        year = AcademicYear.all_objects.filter(id=data['id']).first()  # unscoped: clear 403 below
         if year is None:
-            return Response({"status": "error", "msg": "Academic year not found."}, status=status.HTTP_404_NOT_FOUND)
+            raise not_found('Academic year')
         if request.user.role != "SUPERADMIN" and year.school_id != request.user.school_id:
-            return Response({"status": "error", "msg": "You can only change your own school's year."},
-                            status=status.HTTP_403_FORBIDDEN)
-        with db_transaction.atomic():
-            AcademicYear.objects.filter(school_id=year.school_id, is_current=True).exclude(pk=year.pk).update(is_current=False)
-            year.is_current = True
-            year.save(update_fields=["is_current", "updated_at"])
-        return Response({"status": "success", "msg": f"{year.year_range} is now the current academic year.",
-                         "data": AcademicYearSerializer(year).data}, status=status.HTTP_200_OK)
-
+            raise ServiceError("You can only change your own school's year.", status_code=status.HTTP_403_FORBIDDEN)
+        year = year_services.set_current(year, request.user)
+        return success(f"{year.year_range} is now the current academic year.", AcademicYearSerializer(year).data)
 
 class AcademicYearCurrentView(APIView):
     """POST marksheet/year_current/ {"school": 1} -> the school's current academic year (or null)."""
 
     def post(self, request):
-        school = request.data.get("school") or getattr(request.user, "school_id", None)
+        school = (request.data.get("school") or request.data.get("school_id")
+                  or getattr(request.user, "school_id", None))
         year = AcademicYear.objects.filter(school=school, is_current=True).first() if school else None
         return Response({"status": "success", "msg": "Current academic year.",
                          "data": AcademicYearSerializer(year).data if year else None}, status=status.HTTP_200_OK)
 
+
+
+
+# ///////////////////////////////////////////////////////////////////////////
+# Batch 8: academic-year lifecycle - open / close / archive / reopen / summary
+
+class AcademicYearOpenView(ServiceAPIView):
+    """POST marksheet/year_open/ {"id": 4} -> DRAFT becomes OPEN."""
+
+    def handle(self, request):
+        data = validated(YearIdSerializer, request.data)
+        year = year_services.get_year(request, data['id'], field='id')
+        year = year_services.transition(year, year_services.Action.OPEN, request.user, data.get('reason', ''))
+        return success(f'Academic year {year.year_range} is open.', AcademicYearSerializer(year).data)
+
+
+class AcademicYearCloseView(ServiceAPIView):
+    """
+    POST marksheet/year_close/
+        {"id": 4, "confirm": true, "acknowledge_pending_exam_records": false, "reason": "..."}
+    Closes only after confirmation, when every student has a year-end decision and missing marks
+    are entered or acknowledged; otherwise 409 with the summary. A closed year is read-only and
+    stops being the current year.
+    """
+
+    def handle(self, request):
+        data = validated(YearCloseSerializer, request.data)
+        year = year_services.get_year(request, data['id'], field='id')
+        year, summary = year_services.close_year(
+            year, request.user, confirm=data.get('confirm', False),
+            acknowledge_pending_exam_records=data.get('acknowledge_pending_exam_records', False),
+            reason=data.get('reason', ''))
+        return success(f'Academic year {year.year_range} is closed.',
+                       {'academic_year': AcademicYearSerializer(year).data, 'summary': summary})
+
+
+class AcademicYearArchiveView(ServiceAPIView):
+    """POST marksheet/year_archive/ {"id": 4} -> CLOSED becomes ARCHIVED (still read-only, kept forever)."""
+
+    def handle(self, request):
+        data = validated(YearIdSerializer, request.data)
+        year = year_services.get_year(request, data['id'], field='id')
+        year = year_services.transition(year, year_services.Action.ARCHIVE, request.user, data.get('reason', ''))
+        return success(f'Academic year {year.year_range} is archived.', AcademicYearSerializer(year).data)
+
+
+class AcademicYearReopenView(ServiceAPIView):
+    """
+    POST marksheet/year_reopen/ {"id": 4, "reason": "Correct a marks entry approved by ..."}
+    SUPER ADMIN only (access policy): exceptional correction of a CLOSED year. The reason is
+    stored in the year's status history; close the year again after the correction.
+    """
+
+    def handle(self, request):
+        data = validated(YearReopenSerializer, request.data)
+        year = year_services.get_year(request, data['id'], field='id')
+        year = year_services.transition(year, year_services.Action.REOPEN, request.user, data['reason'])
+        return success(f'Academic year {year.year_range} is reopened for corrections.',
+                       AcademicYearSerializer(year).data)
+
+
+class AcademicYearSummaryView(ServiceAPIView):
+    """POST marksheet/year_summary/ {"id": 4} -> counts for the year (no personal data) + status history."""
+
+    def handle(self, request):
+        data = validated(YearIdSerializer, request.data)
+        year = year_services.get_year(request, data['id'], field='id')
+        history = year.status_changes.order_by('-created_at', '-id')[:50]
+        return success('Academic year summary.', {
+            'academic_year': AcademicYearSerializer(year).data,
+            'summary': year_services.year_summary(year),
+            'status_history': YearStatusChangeSerializer(history, many=True).data,
+        })

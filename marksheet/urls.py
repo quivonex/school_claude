@@ -45,4 +45,11 @@ urlpatterns = [
     # Batch 4: current academic year
     path('year_set_current/', views.AcademicYearSetCurrentView.as_view()),
     path('year_current/', views.AcademicYearCurrentView.as_view()),
+
+    # Batch 8: academic-year lifecycle
+    path('year_open/', views.AcademicYearOpenView.as_view()),
+    path('year_close/', views.AcademicYearCloseView.as_view()),
+    path('year_archive/', views.AcademicYearArchiveView.as_view()),
+    path('year_reopen/', views.AcademicYearReopenView.as_view()),
+    path('year_summary/', views.AcademicYearSummaryView.as_view()),
 ]

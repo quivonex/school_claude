@@ -247,35 +247,125 @@ class FoodLog(models.Model):
 # Batch 4: one row per student per academic year (class history / promotion)
 
 class StudentEnrollment(models.Model):
+    """
+    A student's class for one academic year (batch 4 class history, extended in batch 8).
+
+    Batch 8 statuses: ENROLLED, PROMOTED, REPEATED, TRANSFERRED, LEFT, COMPLETED.
+    STUDYING (= ENROLLED) and DETAINED (= REPEATED) are the batch 4 values; they stay valid
+    because the existing promote API and the apps already use them.
+    """
+
     class Status(models.TextChoices):
         STUDYING = 'STUDYING', 'Studying'
         PROMOTED = 'PROMOTED', 'Promoted'
         DETAINED = 'DETAINED', 'Detained'
         LEFT = 'LEFT', 'Left'
+        ENROLLED = 'ENROLLED', 'Enrolled'
+        REPEATED = 'REPEATED', 'Repeated'
+        TRANSFERRED = 'TRANSFERRED', 'Transferred'
+        COMPLETED = 'COMPLETED', 'Completed'
+
+    # Still studying in that year (no year-end decision yet)
+    ACTIVE_STATUSES = ('ENROLLED', 'STUDYING')
 
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, related_name='enrollments')
     student = models.ForeignKey(StudentProfile, on_delete=models.CASCADE, related_name='enrollments')
     academic_year = models.CharField(max_length=20)
+    # Batch 8: the marksheet.AcademicYear row (kept in step with `academic_year` by a pre_save hook)
+    academic_year_ref = models.ForeignKey('marksheet.AcademicYear', on_delete=models.PROTECT, null=True, blank=True,
+                                          related_name='enrollments')
     classroom = models.ForeignKey(Classroom, on_delete=models.SET_NULL, null=True, blank=True,
                                   related_name='enrollments')
     standard = models.CharField(max_length=50, blank=True, default='')
     division = models.CharField(max_length=50, blank=True, default='')
     roll_number = models.CharField(max_length=10, blank=True, default='')
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.STUDYING)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.STUDYING)
+    enrollment_date = models.DateField(null=True, blank=True)  # batch 8
+    previous_enrollment = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
+                                            related_name='next_enrollments')  # batch 8
     remarks = models.TextField(blank=True, default='')
     changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
                                    related_name='student_enrollment_changes')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='student_enrollments_created')  # batch 8
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='student_enrollments_updated')  # batch 8
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    is_active = models.BooleanField(default=True)  # batch 8
+    flag = models.BooleanField(default=True)  # batch 8
 
     class Meta:
         db_table = 'student_enrollment'
         unique_together = ('student', 'academic_year')
         ordering = ['-academic_year']
+        indexes = [  # batch 8
+            models.Index(fields=['school', 'academic_year', 'status'], name='enrol_school_year_status_idx'),
+            models.Index(fields=['classroom', 'roll_number'], name='enrol_classroom_roll_idx'),
+        ]
 
     def __str__(self):
         return f"{self.student} - {self.academic_year} - {self.status}"
 
     objects = SchoolScopedManager()  # batch 6: only the request's school
     all_objects = models.Manager()  # batch 6: unscoped (deliberate cross-school queries)
+
+
+class StudentPromotionHistory(models.Model):
+    """
+    Batch 8: one year-end decision per student and academic year (promote, repeat,
+    transfer out, complete, leave). Rows are never changed or deleted; the unique
+    (student, from_academic_year) pair makes a promotion idempotent and stops two
+    concurrent requests from deciding the same year twice.
+    """
+
+    class PromotionType(models.TextChoices):
+        PROMOTE = 'PROMOTE', 'Promote'
+        REPEAT = 'REPEAT', 'Repeat'
+        TRANSFER = 'TRANSFER', 'Transfer'
+        COMPLETE = 'COMPLETE', 'Complete'
+        LEAVE = 'LEAVE', 'Leave'
+
+    class DecisionBasis(models.TextChoices):
+        RESULTS_VERIFIED = 'RESULTS_VERIFIED', 'Results verified'
+        AUTHORIZED_DECISION = 'AUTHORIZED_DECISION', 'Authorized decision'
+
+    school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, related_name='promotion_history')
+    student = models.ForeignKey(StudentProfile, on_delete=models.PROTECT, related_name='promotion_history')
+    source_enrollment = models.ForeignKey(StudentEnrollment, on_delete=models.PROTECT, null=True, blank=True,
+                                          related_name='promotions_out')
+    target_enrollment = models.ForeignKey(StudentEnrollment, on_delete=models.PROTECT, null=True, blank=True,
+                                          related_name='promotions_in')
+    from_academic_year = models.ForeignKey('marksheet.AcademicYear', on_delete=models.PROTECT,
+                                           related_name='promotions_from')
+    to_academic_year = models.ForeignKey('marksheet.AcademicYear', on_delete=models.PROTECT, null=True, blank=True,
+                                         related_name='promotions_to')
+    from_classroom = models.ForeignKey(Classroom, on_delete=models.PROTECT, null=True, blank=True,
+                                       related_name='promotions_from')
+    to_classroom = models.ForeignKey(Classroom, on_delete=models.PROTECT, null=True, blank=True,
+                                     related_name='promotions_to')
+    promotion_type = models.CharField(max_length=10, choices=PromotionType.choices)
+    decision_basis = models.CharField(max_length=20, choices=DecisionBasis.choices,
+                                      default=DecisionBasis.AUTHORIZED_DECISION)
+    promotion_date = models.DateField()
+    remarks = models.TextField(blank=True, default='')
+    promoted_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='student_promotions')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = SchoolScopedManager()
+    all_objects = models.Manager()
+
+    class Meta:
+        db_table = 'student_promotion_history'
+        ordering = ['-created_at', '-id']
+        constraints = [
+            models.UniqueConstraint(fields=['student', 'from_academic_year'], name='uniq_promotion_student_from_year'),
+        ]
+        indexes = [
+            models.Index(fields=['school', 'from_academic_year', 'promotion_type'], name='promo_school_year_type_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.student_id} {self.promotion_type} {self.from_academic_year_id}->{self.to_academic_year_id}'
 

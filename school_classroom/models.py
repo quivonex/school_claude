@@ -7,6 +7,10 @@ from school_profile.models import schoolDetails,AdminProfile
 class Classroom(models.Model):
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, related_name='classroom', null=True, blank=True)
     academic_year = models.CharField(max_length=20)
+    # Batch 8: the marksheet.AcademicYear row of `academic_year` (kept in step by a pre_save hook;
+    # empty when no single year of the school matches the text - see academic_year_report)
+    academic_year_ref = models.ForeignKey('marksheet.AcademicYear', on_delete=models.PROTECT, null=True, blank=True,
+                                          related_name='classrooms')
     standard = models.CharField(max_length=100)  
     division = models.CharField(max_length=100)
     total_students = models.PositiveIntegerField()
@@ -30,6 +34,10 @@ class Classroom(models.Model):
     class Meta:
         indexes = [  # batch 6
             models.Index(fields=["school", "academic_year", "standard", "division"]),
+        ]
+        constraints = [  # batch 8: same standard + division allowed once per school and year
+            models.UniqueConstraint(fields=['school', 'academic_year', 'standard', 'division'],
+                                    name='uniq_classroom_school_year_std_div'),
         ]
 
 

@@ -13,6 +13,7 @@ Nothing is changed unless --fix-years is given; duplicates are never changed aut
 """
 from django.apps import apps
 from django.core.management.base import BaseCommand
+from django.db import IntegrityError, transaction
 from django.db.models import Count
 
 from school_attendance.academic_year import YEAR_FIELDS, normalize_year
@@ -57,7 +58,14 @@ class Command(BaseCommand):
                 if fixed != value:
                     bad_years += 1
                     if options['fix_years']:
-                        manager.filter(**{field: value}).update(**{field: fixed})
+                        try:
+                            with transaction.atomic():
+                                manager.filter(**{field: value}).update(**{field: fixed})
+                        except IntegrityError:  # batch 8: the normalized value already exists (unique rule)
+                            self.stdout.write(self.style.ERROR(
+                                f'  NOT fixed {label}.{field}: {value!r} -> {fixed!r} would duplicate an existing '
+                                f'row; resolve it manually (see academic_year_report)'))
+                            continue
                         self.stdout.write(f'  fixed {label}.{field}: {value!r} -> {fixed!r}')
                     else:
                         self.stdout.write(f'  {label}.{field}: {value!r} (should be {fixed!r})')

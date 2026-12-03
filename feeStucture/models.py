@@ -9,7 +9,8 @@ from school_classroom.models import Classroom
 
 class FeeStructure(models.Model):
     
-    year = models.ForeignKey(AcademicYear, on_delete=models.CASCADE,null=True, blank=True,)
+    # Batch 8: PROTECT (was CASCADE) - deleting an academic year must not delete fee data
+    year = models.ForeignKey(AcademicYear, on_delete=models.PROTECT,null=True, blank=True,)
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, null=True, blank=True,)
     standard = models.CharField(max_length=100, null=True, blank=True)
     Donation = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
@@ -49,7 +50,8 @@ class FeeRecordDetail(models.Model):
 
     student = models.ForeignKey(StudentProfile, on_delete=models.CASCADE, related_name='fee_records')
     fee_structure = models.ForeignKey(FeeStructure, on_delete=models.CASCADE, related_name='fee_records')
-    Year =  models.ForeignKey(AcademicYear, on_delete=models.CASCADE,null=True, blank=True)
+    # Batch 8: PROTECT (was CASCADE) - deleting an academic year must not delete fee records
+    Year =  models.ForeignKey(AcademicYear, on_delete=models.PROTECT,null=True, blank=True)
     is_paid = models.BooleanField(default=False)
     paid_on = models.DateField(blank=True, null=True) #rvm
     paid_via = models.CharField(max_length=10, choices=PAYMENT_METHOD_CHOICES, blank=True, null=True) #rvm

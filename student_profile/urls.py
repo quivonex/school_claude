@@ -37,4 +37,23 @@ urlpatterns = [
     # Batch 4: promotion + class history
     path("promote/", views.PromoteStudentsView.as_view()),
     path("enrollment_history/", views.StudentEnrollmentHistoryView.as_view()),
+
+    # Batch 8: yearly enrollment
+    path("enrollment/create/", views.EnrollmentCreateView.as_view()),
+    path("enrollment/retrieve/", views.EnrollmentRetrieveView.as_view()),
+    path("enrollment/update/", views.EnrollmentUpdateView.as_view()),
+    path("enrollment/list/", views.EnrollmentListView.as_view()),
+    path("enrollment/history/", views.EnrollmentHistoryView.as_view()),
+    path("enrollment/current/", views.EnrollmentCurrentView.as_view()),
+    path("enrollment/bulk-create/", views.EnrollmentBulkCreateView.as_view()),
+    path("enrollment/transfer-division/", views.EnrollmentTransferDivisionView.as_view()),
+
+    # Batch 8: promotion workflow
+    path("promotion/eligible-students/", views.PromotionEligibleStudentsView.as_view()),
+    path("promotion/preview/", views.PromotionPreviewView.as_view()),
+    path("promotion/create/", views.PromotionCreateView.as_view()),
+    path("promotion/bulk/", views.PromotionBulkView.as_view()),
+    path("promotion/classroom/", views.PromotionClassroomView.as_view()),
+    path("promotion/history/", views.PromotionHistoryView.as_view()),
+    path("promotion/summary/", views.PromotionSummaryView.as_view()),
 ]

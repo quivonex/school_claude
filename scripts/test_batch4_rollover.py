@@ -22,8 +22,8 @@ OLD, NEW = '2025-2026', '2026-2027'
 
 
 def classroom(school, standard, division, year, teacher=None):
-    room = make_classroom(school, standard=standard, division=division)
-    room.academic_year = year
+    # Batch 8: created directly in its year (one standard + division per school and year)
+    room = make_classroom(school, standard=standard, division=division, academic_year=year)
     room.class_teacher = teacher
     room.save()
     return room
@@ -147,9 +147,11 @@ class PromotionTests(BaseAPITestCase):
                                format='json')
         self.assertEqual(res.status_code, 200)
 
-    def test_class_teacher_can_promote_other_teacher_cannot(self):
+    def test_teachers_cannot_promote(self):
+        # Batch 8: promotion is an admin decision (batch 4 allowed the class teacher)
         self.assertEqual(self.promote('ot', 'Teach@12345').status_code, 403)
-        self.assertEqual(self.promote('ct', 'Teach@12345').status_code, 200)
+        self.assertEqual(self.promote('ct', 'Teach@12345').status_code, 403)
+        self.assertEqual(self.promote().status_code, 200)
 
     def test_admin_of_other_school_cannot_promote(self):
         make_admin(make_school(), username='adm2', password='Admin@12345')

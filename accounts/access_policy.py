@@ -439,10 +439,45 @@ POLICY = {
     # ---- batch 4: academic-year rollover -------------------------------------
     'marksheet/year_set_current/':           ADMINS,
     'marksheet/year_current/':               EVERYONE_READ,
-    'student_prof/promote/':                 TEACHER_WRITE,    # admin, or the class teacher of from_classroom
+    # Batch 8: promotion is an admin decision (was TEACHER_WRITE: class teachers could promote)
+    'student_prof/promote/':                 ADMINS,
     'student_prof/enrollment_history/':      SCHOOL_ALL_READ,  # students: own history only
     'teacher_profile/year_rollover/':        ADMINS,
     'teacher_profile/leave_history/':        STAFF_READ,
+
+    # ---- batch 8: academic-year lifecycle ----------------------------------
+    'marksheet/year_open/':                  ADMINS,
+    'marksheet/year_close/':                 ADMINS,
+    'marksheet/year_archive/':               ADMINS,
+    'marksheet/year_reopen/':                SUPERADMIN_ONLY,  # exceptional correction, reason logged
+    'marksheet/year_summary/':               STAFF_READ,
+
+    # ---- batch 8: year-wise classrooms -------------------------------------
+    'school_class/year/create/':             ADMINS,
+    'school_class/year/copy_previous/':      ADMINS,
+    'school_class/year/list/':               STAFF_READ,       # teachers: assigned classrooms only
+    'school_class/year/standards/':          STAFF_READ,
+    'school_class/year/divisions/':          STAFF_READ,
+    'school_class/year/student_count/':      STAFF_READ,       # teachers: assigned classrooms only
+
+    # ---- batch 8: yearly enrollment ----------------------------------------
+    'student_prof/enrollment/create/':            ADMINS,
+    'student_prof/enrollment/update/':            ADMINS,
+    'student_prof/enrollment/bulk-create/':       ADMINS,
+    'student_prof/enrollment/transfer-division/': ADMINS,
+    'student_prof/enrollment/retrieve/':          SCHOOL_ALL_READ,  # teacher: assigned classes; student: own
+    'student_prof/enrollment/list/':              STAFF_READ,       # teacher: assigned classes
+    'student_prof/enrollment/history/':           SCHOOL_ALL_READ,  # student: own
+    'student_prof/enrollment/current/':           SCHOOL_ALL_READ,  # student: own
+
+    # ---- batch 8: promotion workflow (admins decide; students see their own history) ----
+    'student_prof/promotion/eligible-students/':  ADMINS,
+    'student_prof/promotion/preview/':            ADMINS,
+    'student_prof/promotion/create/':             ADMINS,
+    'student_prof/promotion/bulk/':               ADMINS,
+    'student_prof/promotion/classroom/':          ADMINS,
+    'student_prof/promotion/history/':            SCHOOL_ALL_READ,  # student: own
+    'student_prof/promotion/summary/':            STAFF_READ,
 }
 
 # Endpoints where a TEACHER may only send their OWN teacher id (teacher / teacher_id):

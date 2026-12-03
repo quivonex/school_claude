@@ -22,6 +22,14 @@ urlpatterns = [
     path('event_softdelete/',views.EventSoftDeleteView.as_view()),
     path('event_filters/',views.EventFilterView.as_view()),
 
+    # Batch 8: year-wise classrooms
+    path('year/create/', views.YearClassroomCreateView.as_view()),
+    path('year/list/', views.YearClassroomListView.as_view()),
+    path('year/standards/', views.YearStandardsView.as_view()),
+    path('year/divisions/', views.YearDivisionsView.as_view()),
+    path('year/copy_previous/', views.CopyPreviousYearClassroomsView.as_view()),
+    path('year/student_count/', views.YearClassroomStudentCountView.as_view()),
+
     # 
 
 

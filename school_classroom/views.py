@@ -1,5 +1,6 @@
 from school_attendance.utils import debug_log, safe_error  # batch 5
 from accounts.utils import audit_kwargs
+from school_attendance.academic_year import year_variants  # batch 8
 from django.forms import ValidationError
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -41,10 +42,11 @@ class ClassroomCreateAPIView(APIView):
 
 
             # **Check if the class with the same standard and division already exists**
-            existing_class = Classroom.objects.filter(
-                school=school, 
-                academic_year=academic_year, 
-                standard=standard, 
+            # Batch 8: '2025-26' and '2025-2026' are the same year (stored normalized)
+            existing_class = Classroom.all_objects.filter(
+                school=school,
+                academic_year__in=year_variants(academic_year) or {academic_year},
+                standard=standard,
                 division=division
             ).first()
 
@@ -140,6 +142,19 @@ class ClassroomUpdateAPIView(APIView):
             classroom = Classroom.objects.get(id=classroom_id)
             serializer = ClassroomSerializer(classroom, data=request.data, partial=True, context={'request': request})
             if serializer.is_valid():
+                # Batch 8: one classroom per school + year + standard + division
+                merged = {key: serializer.validated_data.get(key, getattr(classroom, key))
+                          for key in ('school', 'academic_year', 'standard', 'division')}
+                clash = Classroom.all_objects.filter(
+                    school=merged['school'], academic_year__in=year_variants(merged['academic_year']) or {merged['academic_year']},
+                    standard=merged['standard'], division=merged['division']).exclude(pk=classroom.pk).exists()
+                if clash:
+                    return Response({
+                        'msg': 'Validation failed',
+                        'status': 'error',
+                        'errors': [{'division': [f"Standard '{merged['standard']}' division '{merged['division']}' "
+                                                 f"already exists in {merged['academic_year']}."]}]
+                    }, status=status.HTTP_400_BAD_REQUEST)
                 serializer.save(**audit_kwargs(request, 'updated_by'))
                 return Response({
                     'msg': 'Classroom updated successfully',
@@ -784,3 +799,108 @@ class EventFilterView(APIView):
         except Exception as e:
             return Response({"success": False, "error": safe_error(e)}, status=400)
 
+
+
+
+# ///////////////////////////////////////////////////////////////////////////
+# Batch 8: year-wise classrooms (the existing classroom APIs above are unchanged)
+
+from marksheet.services import get_year  # noqa: E402
+from school_attendance.api import ServiceAPIView, paginate, request_params, success, validated  # noqa: E402
+
+from . import services as classroom_services  # noqa: E402
+from .serializers import (CopyClassroomsSerializer, StudentCountSerializer, YearClassroomCreateSerializer,  # noqa: E402
+                          YearClassroomFilterSerializer, YearClassroomOutputSerializer, YearDivisionsSerializer)
+
+
+class YearClassroomCreateView(ServiceAPIView):
+    """
+    POST school_class/year/create/
+        {"academic_year_id": 2, "standard": "6", "division": "A", "class_teacher_id": 7}
+    Same standard + division only once per year (409); not in a closed year (409).
+    """
+
+    def handle(self, request):
+        data = validated(YearClassroomCreateSerializer, request.data)
+        year = get_year(request, data['academic_year_id'])
+        room = classroom_services.create_classroom(year, data, request.user)
+        return success('Classroom created successfully.', YearClassroomOutputSerializer(room).data,
+                       status.HTTP_201_CREATED)
+
+
+class YearClassroomListView(ServiceAPIView):
+    """
+    POST school_class/year/list/ {"academic_year_id": 2, "standard": "6", "page": 1, "page_size": 50}
+    TEACHER: only assigned classrooms.
+    """
+
+    def handle(self, request):
+        params = request_params(request)
+        data = validated(YearClassroomFilterSerializer, params)
+        year = get_year(request, data['academic_year_id'])
+        queryset = classroom_services.classroom_scope_for(
+            request, classroom_services.year_classrooms(year, data.get('standard'), data.get('division')))
+        items, meta = paginate(queryset, params)
+        return success('Classrooms retrieved successfully.', {
+            'academic_year_id': year.id, 'year_range': year.year_range,
+            'results': YearClassroomOutputSerializer(items, many=True).data, 'pagination': meta})
+
+
+class YearStandardsView(ServiceAPIView):
+    """POST school_class/year/standards/ {"academic_year_id": 2} -> ["1", "2", ...]"""
+
+    def handle(self, request):
+        data = validated(YearClassroomFilterSerializer, request_params(request))
+        year = get_year(request, data['academic_year_id'])
+        return success('Standards retrieved successfully.',
+                       {'academic_year_id': year.id, 'standards': classroom_services.standards_of_year(year)})
+
+
+class YearDivisionsView(ServiceAPIView):
+    """POST school_class/year/divisions/ {"academic_year_id": 2, "standard": "6"} -> ["A", "B"]"""
+
+    def handle(self, request):
+        data = validated(YearDivisionsSerializer, request_params(request))
+        year = get_year(request, data['academic_year_id'])
+        return success('Divisions retrieved successfully.', {
+            'academic_year_id': year.id, 'standard': data['standard'],
+            'divisions': classroom_services.divisions_of_year(year, data['standard'])})
+
+
+class CopyPreviousYearClassroomsView(ServiceAPIView):
+    """
+    POST school_class/year/copy_previous/
+        {"source_academic_year_id": 1, "target_academic_year_id": 2, "copy_class_teacher": false,
+         "standards": ["5", "6"]}
+    Creates the target year's missing classrooms; existing ones are skipped and never changed.
+    """
+
+    def handle(self, request):
+        data = validated(CopyClassroomsSerializer, request.data)
+        source = get_year(request, data['source_academic_year_id'], field='source_academic_year_id')
+        target = get_year(request, data['target_academic_year_id'], field='target_academic_year_id')
+        result = classroom_services.copy_classrooms(source, target, request.user,
+                                                    copy_class_teacher=data.get('copy_class_teacher', False),
+                                                    standards=data.get('standards'))
+        return success(f"{len(result['created'])} classroom(s) created, {len(result['skipped'])} skipped.",
+                       {'source_academic_year_id': source.id, 'target_academic_year_id': target.id, **result},
+                       status.HTTP_201_CREATED if result['created'] else status.HTTP_200_OK)
+
+
+class YearClassroomStudentCountView(ServiceAPIView):
+    """POST school_class/year/student_count/ {"academic_year_id": 2, "classroom_id": 8?} -> counts per classroom."""
+
+    def handle(self, request):
+        data = validated(StudentCountSerializer, request_params(request))
+        year = get_year(request, data['academic_year_id'])
+        ids = None
+        if data.get('classroom_id'):
+            ids = [data['classroom_id']]
+        if classroom_services.user_role(request) == 'TEACHER':
+            allowed = classroom_services.teacher_classroom_ids(request)
+            ids = [i for i in (ids or allowed) if i in allowed]
+        rows = classroom_services.student_counts(year, ids)
+        return success('Student counts retrieved successfully.', {
+            'academic_year_id': year.id, 'classrooms': rows,
+            'total_enrolled': sum(r['enrolled'] for r in rows),
+            'total_studying': sum(r['studying'] for r in rows)})

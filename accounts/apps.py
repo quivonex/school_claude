@@ -1,5 +1,5 @@
 from django.apps import AppConfig
-from django.db.models.signals import post_delete, post_save, pre_save
+from django.db.models.signals import post_delete, post_save, pre_delete, pre_save
 
 
 def delete_login_with_profile(sender, instance, **kwargs):
@@ -46,6 +46,18 @@ class AccountsConfig(AppConfig):
             model = self.apps.get_model(label)
             model._year_fields = tuple(getattr(model, '_year_fields', ())) + (field,)
             pre_save.connect(normalize_year_fields, sender=model, dispatch_uid=f'normalize_year_{label}')
+
+        # Batch 8: year text <-> AcademicYear FK kept in step, then closed academic years are
+        # read-only (also for the existing APIs and cascading deletes). Connected AFTER the
+        # year normalization above, so the guard sees the stored format.
+        from school_attendance.closed_year import GUARDS, sync_year_reference
+        for label in ('school_classroom.Classroom', 'student_profile.StudentEnrollment'):
+            pre_save.connect(sync_year_reference, sender=self.apps.get_model(label),
+                             dispatch_uid=f'sync_year_reference_{label}')
+        for label, guard in GUARDS:
+            model = self.apps.get_model(label)
+            pre_save.connect(guard, sender=model, dispatch_uid=f'closed_year_save_{label}')
+            pre_delete.connect(guard, sender=model, dispatch_uid=f'closed_year_delete_{label}')
 
         # Batch 7: a masked Aadhaar sent back unchanged (XXXXXXXX1234, e.g. a teacher saving a
         # form they loaded) keeps the stored number instead of failing validation.

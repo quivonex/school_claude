@@ -242,6 +242,12 @@ def anonymize_user(user):
         if any(f.name == 'is_active' for f in profile._meta.concrete_fields):
             updates['is_active'] = False
         type(profile)._base_manager.filter(pk=profile.pk).update(**updates)
+        if user.role == 'STUDENT':
+            # Batch 8: class history and year-end decisions stay (school records), but their free-text
+            # remarks may hold personal reasons, so they are blanked. (.update(): also for closed years.)
+            from student_profile.models import StudentEnrollment, StudentPromotionHistory
+            StudentEnrollment.all_objects.filter(student_id=profile.pk).update(remarks='')
+            StudentPromotionHistory.all_objects.filter(student_id=profile.pk).update(remarks='')
     for field in ('profile_image',):
         image = getattr(user, field, None)
         if image:

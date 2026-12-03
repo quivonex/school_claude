@@ -148,6 +148,19 @@ class AdmissionFormDeleteView(APIView):
 
         try:
             admission_form = Admission.objects.get(id=admission_id)
+            # Batch 8: deleting an admission would also delete the student made from it (and
+            # their class history, marks, attendance and fees). Students are never deleted.
+            from student_profile.models import StudentProfile
+            if StudentProfile.all_objects.filter(admission_form=admission_form).exists():
+                return Response(
+                    {
+                        "message": ("This admission already has a student profile and cannot be deleted. "
+                                    "Mark the student as left instead (student_prof/promotion/create/ with LEAVE)."),
+                        "status": "error",
+                        "data": [None]
+                    },
+                    status=status.HTTP_409_CONFLICT,
+                )
             admission_form.delete()
 
             return Response(

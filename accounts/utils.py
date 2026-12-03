@@ -425,6 +425,7 @@ class SchoolScopeMiddleware:
 
     def __call__(self, request):
         from django.db import connection, transaction
+        from django.http import JsonResponse
         from school_attendance.utils import set_current_school
 
         writes = []
@@ -434,12 +435,23 @@ class SchoolScopeMiddleware:
                 writes.append(True)
             return execute(sql, params, many, context)
 
+        from school_attendance.closed_year import blocked_message, reset_blocked
+
         set_current_school(None)
+        reset_blocked()
         try:
             with transaction.atomic(), connection.execute_wrapper(track_writes):
-                return self._check_response(request, self.get_response(request), writes)
+                response = self.get_response(request)
+                # Batch 8: a write to a CLOSED / ARCHIVED academic year was refused somewhere in this
+                # request (even if a legacy view caught it): undo everything and answer 409.
+                message = blocked_message()
+                if message:
+                    transaction.set_rollback(True)
+                    return JsonResponse({'status': 'error', 'msg': message}, status=409)
+                return self._check_response(request, response, writes)
         finally:
             set_current_school(None)  # never leak the school scope to the next request
+            reset_blocked()
 
     def _check_response(self, request, response, writes):
         from django.db import transaction
