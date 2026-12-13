@@ -1,8 +1,12 @@
 from django.urls import path
 
-from . import views
+from . import views, login_management
 
 urlpatterns = [
+    path('accounts/', login_management.AccountListAPIView.as_view(), name='login-account-list'),
+    path('accounts/summary/', login_management.AccountSummaryAPIView.as_view(), name='login-account-summary'),
+    path('accounts/<int:pk>/', login_management.AccountDetailAPIView.as_view(), name='login-account-detail'),
+    path('accounts/<int:pk>/status/', login_management.AccountStatusAPIView.as_view(), name='login-account-status'),
     path('register/', views.RegisterAPIView.as_view(), name='auth-register'),
     path('login/', views.LoginAPIView.as_view(), name='auth-login'),
     path('token/refresh/', views.TokenRefreshAPIView.as_view(), name='auth-token-refresh'),
