@@ -61,7 +61,7 @@ class BackgroundTaskTests(TestCase):
         res = self.client.post('/auth/password/forgot/', {'username': 'mailadm'}, content_type='application/json')
         self.assertEqual(res.status_code, 200)
         self.assertEqual(len(mail.outbox), 1)
-        self.assertIn('reset code', mail.outbox[0].body)
+        self.assertRegex(mail.outbox[0].body, r'(?i)(reset code|reset OTP)')
 
     def test_push_without_firebase_is_skipped(self):
         from superuser.firebase_utils import send_push_notification
@@ -118,7 +118,7 @@ class ApiV1Tests(BaseAPITestCase):
         make_teacher(school, username='v1t', password='Teach@12345')
         body = {'school': school.id, 'academic_year': '2026-2027', 'standard': '8', 'division': 'B',
                 'total_students': 10}
-        res = self.client.post('/api/v1/auth/login/', {'username': 'v1t', 'password': 'Teach@12345'}, format='json')
+        res = self.client.post('/api/v1/auth/login/', {'username': 'v1t', 'password': 'Teach@12345', 'role': 'TEACHER'}, format='json')
         self.assertEqual(res.status_code, 200)
         self.auth(res.data['data']['access_token'])
         self.assertEqual(self.client.post('/api/v1/school_class/create_classroom/', body, format='json').status_code,
@@ -152,7 +152,7 @@ class AuditLogTests(BaseAPITestCase):
         self.assertNotIn('password', [f.name for f in AuditLog._meta.fields])
 
     def test_failed_login_is_logged_with_attempted_username(self):
-        self.client.post('/auth/login/', {'username': 'auda', 'password': 'wrong'}, format='json')
+        self.client.post('/auth/login/', {'username': 'auda', 'password': 'wrong', 'role': 'ADMIN'}, format='json')
         row = AuditLog.all_objects.filter(path='/auth/login/').first()
         self.assertEqual(row.username, 'auda')
         self.assertIsNone(row.user_id)

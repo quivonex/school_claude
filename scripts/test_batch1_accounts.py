@@ -79,7 +79,7 @@ class UnifiedLoginTests(BaseAPITestCase):
         self.admin = make_admin(self.school, username='admin1', password='Admin@12345')
 
     def test_login_success_returns_tokens_and_user(self):
-        res = self.client.post(self.url, {'username': 'admin1', 'password': 'Admin@12345'}, format='json')
+        res = self.client.post(self.url, {'username': 'admin1', 'password': 'Admin@12345', 'role': 'ADMIN'}, format='json')
         self.assertEqual(res.status_code, 200, res.data)
         data = res.data['data']
         self.assertIn('access_token', data)
@@ -89,7 +89,7 @@ class UnifiedLoginTests(BaseAPITestCase):
         self.assertNoPassword(res.data)
 
     def test_access_token_carries_role_claims(self):
-        res = self.client.post(self.url, {'username': 'admin1', 'password': 'Admin@12345'}, format='json')
+        res = self.client.post(self.url, {'username': 'admin1', 'password': 'Admin@12345', 'role': 'ADMIN'}, format='json')
         token = AccessToken(res.data['data']['access_token'])
         self.assertEqual(token['user_id'], self.admin.pk)
         self.assertEqual(token['role'], 'ADMIN')
@@ -97,15 +97,15 @@ class UnifiedLoginTests(BaseAPITestCase):
         self.assertEqual(token['username'], 'admin1')
 
     def test_login_is_case_insensitive_on_username(self):
-        res = self.client.post(self.url, {'username': 'ADMIN1', 'password': 'Admin@12345'}, format='json')
+        res = self.client.post(self.url, {'username': 'ADMIN1', 'password': 'Admin@12345', 'role': 'ADMIN'}, format='json')
         self.assertEqual(res.status_code, 200, res.data)
 
     def test_wrong_password(self):
-        res = self.client.post(self.url, {'username': 'admin1', 'password': 'nope'}, format='json')
+        res = self.client.post(self.url, {'username': 'admin1', 'password': 'nope', 'role': 'ADMIN'}, format='json')
         self.assertEqual(res.status_code, 401)
 
     def test_unknown_user(self):
-        res = self.client.post(self.url, {'username': 'ghost', 'password': 'x'}, format='json')
+        res = self.client.post(self.url, {'username': 'ghost', 'password': 'x', 'role': 'ADMIN'}, format='json')
         self.assertEqual(res.status_code, 401)
 
     def test_missing_fields(self):
@@ -113,19 +113,22 @@ class UnifiedLoginTests(BaseAPITestCase):
         self.assertEqual(res.status_code, 400)
 
     def test_role_filter(self):
-        res = self.client.post(self.url, {'username': 'admin1', 'password': 'Admin@12345', 'role': 'TEACHER'},
-                               format='json')
-        self.assertEqual(res.status_code, 401)
+        res = self.client.post(self.url, {'username': 'admin1', 'password': 'Admin@12345', 'role': 'TEACHER'}, format='json')
+        self.assertEqual(res.status_code, 403)
+
+    def test_missing_role_is_rejected(self):
+        res = self.client.post(self.url, {'username': 'admin1', 'password': 'Admin@12345'}, format='json')
+        self.assertEqual(res.status_code, 400)
 
     def test_inactive_user_cannot_login(self):
         self.admin.is_active = False
         self.admin.save()
-        res = self.client.post(self.url, {'username': 'admin1', 'password': 'Admin@12345'}, format='json')
+        res = self.client.post(self.url, {'username': 'admin1', 'password': 'Admin@12345', 'role': 'ADMIN'}, format='json')
         self.assertEqual(res.status_code, 403)
 
     def test_login_ignores_a_stale_authorization_header(self):
         self.client.credentials(HTTP_AUTHORIZATION='Bearer not-a-real-token')
-        res = self.client.post(self.url, {'username': 'admin1', 'password': 'Admin@12345'}, format='json')
+        res = self.client.post(self.url, {'username': 'admin1', 'password': 'Admin@12345', 'role': 'ADMIN'}, format='json')
         self.assertEqual(res.status_code, 200, res.data)
 
 
@@ -135,7 +138,7 @@ class TokenLifecycleTests(BaseAPITestCase):
         super().setUp()
         self.school = make_school()
         self.teacher = make_teacher(self.school, username='t1', password='Teach@12345')
-        res = self.client.post('/auth/login/', {'username': 't1', 'password': 'Teach@12345'}, format='json')
+        res = self.client.post('/auth/login/', {'username': 't1', 'password': 'Teach@12345', 'role': 'TEACHER'}, format='json')
         self.assertEqual(res.status_code, 200, res.data)
         self.access = res.data['data']['access_token']
         self.refresh = res.data['data']['refresh_token']
@@ -188,7 +191,7 @@ class TokenLifecycleTests(BaseAPITestCase):
 
     def test_cannot_logout_someone_elses_refresh_token(self):
         other = make_teacher(self.school, username='t2', password='Teach@12345')
-        res = self.client.post('/auth/login/', {'username': 't2', 'password': 'Teach@12345'}, format='json')
+        res = self.client.post('/auth/login/', {'username': 't2', 'password': 'Teach@12345', 'role': 'TEACHER'}, format='json')
         other_refresh = res.data['data']['refresh_token']
         self.auth(self.access)  # logged in as t1
         res = self.client.post('/auth/logout/', {'refresh_token': other_refresh}, format='json')
@@ -214,9 +217,9 @@ class TokenLifecycleTests(BaseAPITestCase):
         self.assertEqual(res.status_code, 200, res.data)
 
         self.unauth()
-        res = self.client.post('/auth/login/', {'username': 't1', 'password': 'N3w-Strong-Pass!'}, format='json')
+        res = self.client.post('/auth/login/', {'username': 't1', 'password': 'N3w-Strong-Pass!', 'role': 'TEACHER'}, format='json')
         self.assertEqual(res.status_code, 200)
-        res = self.client.post('/auth/login/', {'username': 't1', 'password': 'Teach@12345'}, format='json')
+        res = self.client.post('/auth/login/', {'username': 't1', 'password': 'Teach@12345', 'role': 'TEACHER'}, format='json')
         self.assertEqual(res.status_code, 401)
 
     def test_disabled_user_token_stops_working(self):

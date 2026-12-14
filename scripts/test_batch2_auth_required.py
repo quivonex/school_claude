@@ -4,6 +4,7 @@ Batch 2 - every API needs a JWT, except the agreed public list.
 Walks EVERY URL in the project, so a new view that forgets auth, or a public
 endpoint added by mistake, fails here.
 """
+import re
 from django.test import TestCase
 from django.urls import URLPattern, URLResolver, get_resolver
 from rest_framework.permissions import AllowAny
@@ -28,6 +29,7 @@ PUBLIC_URLS = {
     'state/state_retrieve/', 'state/state_retrieveAll/', 'state/state_retrieveAll_Active/',
     'state/distict_retrieve/', 'state/distict_retrieveAll/', 'state/distict_retrieveAll_Active/',
     'state/taluka_retrieve/', 'state/taluka_retrieveAll/', 'state/taluka_retrieveAll_Active/',
+    'state/pincode/', 'state/pincode/search/',  # public postal master read-only
     # 4. school list (school_filter uses the same view)
     'school/school_retriveAll/', 'school/school_filter/',
     # 5. app update check
@@ -77,7 +79,8 @@ class AuthRequiredEverywhereTests(TestCase):
         self.assertGreater(len(protected), 200)  # sanity: the walk found the project URLs
         failures = []
         for path in protected:
-            res = self.client.post('/' + path, {}, content_type='application/json')
+            concrete_path = re.sub(r'<int:[^>]+>', '1', path)
+            res = self.client.post('/' + concrete_path, {}, content_type='application/json')
             if res.status_code != 401:
                 failures.append((path, res.status_code))
         self.assertEqual(failures, [], f'Endpoints reachable without a token: {failures}')

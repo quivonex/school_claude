@@ -114,7 +114,8 @@ class BaseAPITestCase(APITestCase):
 
     def login_as(self, username, password):
         """Log in through /auth/login/ and send that token on every following request."""
-        res = self.client.post('/auth/login/', {'username': username, 'password': password}, format='json')
+        role = User.objects.get(username__iexact=username).role
+        res = self.client.post('/auth/login/', {'username': username, 'password': password, 'role': role}, format='json')
         assert res.status_code == 200, res.data
         token = res.data['data']['access_token']
         self.auth(token)

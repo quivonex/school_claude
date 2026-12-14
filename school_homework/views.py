@@ -55,47 +55,15 @@ class UpdateSubjectAPIView(APIView):
 
 
 class SchoolAdminSubjectListView(APIView):
-    permission_classes = [IsAuthenticated]
-
     def post(self, request):
         user = request.user
-
-        # Allow only school administrators
-        if user.role != User.Role.ADMIN and user.role != User.Role.TEACHER and user.role != User.Role.STUDENT:
-            return Response({
-                "message": "Only school administrators and teachers can access this API.",
-                "status": "error",
-                "data": []
-            }, status=status.HTTP_403_FORBIDDEN)
-
-        # Get school ID from the authenticated user
-        school_id = user.school_id
-
+        school_id = request.data.get('school_id') or request.data.get('school') if user.role == User.Role.SUPERADMIN else user.school_id
         if not school_id:
-            return Response({
-                "message": "No school is assigned to this administrator.",
-                "status": "error",
-                "data": []
-            }, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'status': 'error', 'msg': 'School ID is required.', 'data': []}, status=400)
+        rows = SubjectMaster.objects.filter(school_id=school_id).order_by('id')
+        serializer = SubjectMasterSerializer(rows, many=True, context={'request': request})
+        return Response({'status': 'success', 'msg': 'Records retrieved successfully.', 'school_id': school_id, 'data': serializer.data}, status=200)
 
-        # Retrieve subjects belonging to the administrator's school
-        subjects = SubjectMaster.objects.filter(
-            school_id=school_id
-        ).order_by("id")
-
-        serializer = SubjectMasterSerializer(
-            subjects,
-            many=True,
-            context={"request": request}
-        )
-
-        return Response({
-            "message": "Subjects retrieved successfully.",
-            "status": "success",
-            "school_id": school_id,
-            "total_subjects": len(serializer.data),
-            "data": serializer.data
-        }, status=status.HTTP_200_OK)
 
 class SoftDeleteSubjectAPIView(APIView):
     def post(self, request, *args, **kwargs):

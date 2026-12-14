@@ -28,7 +28,7 @@ class LockoutTests(BaseAPITestCase):
         self.admin = make_admin(self.school, username='adm', password='Admin@12345')
 
     def login(self, password, url='/auth/login/', username='adm'):
-        return self.client.post(url, {'username': username, 'password': password}, format='json')
+        return self.client.post(url, {'username': username, 'password': password, 'role': 'ADMIN' if username == 'adm' else 'TEACHER'}, format='json')
 
     def test_five_wrong_passwords_lock_the_account(self):
         for _ in range(4):
@@ -69,10 +69,10 @@ class RateLimitTests(BaseAPITestCase):
 
     def test_login_rate_limit_per_ip(self):
         for _ in range(3):
-            self.client.post('/auth/login/', {'username': 'x', 'password': 'y'}, format='json')
-        res = self.client.post('/auth/login/', {'username': 'x', 'password': 'y'}, format='json')
+            self.client.post('/auth/login/', {'username': 'x', 'password': 'y', 'role': 'ADMIN'}, format='json')
+        res = self.client.post('/auth/login/', {'username': 'x', 'password': 'y', 'role': 'ADMIN'}, format='json')
         self.assertEqual(res.status_code, 429)
-        res = self.client.post('/teacher_profile/teacher_login/', {'username': 'x', 'password': 'y'}, format='json')
+        res = self.client.post('/teacher_profile/teacher_login/', {'username': 'x', 'password': 'y', 'role': 'ADMIN'}, format='json')
         self.assertEqual(res.status_code, 429)  # same 'login' bucket
 
     def test_otp_rate_limit(self):
@@ -113,7 +113,7 @@ class ForgotPasswordTests(BaseAPITestCase):
         self.assertEqual(self.reset(code).status_code, 200)
         self.assertEqual(self.reset(code).status_code, 400)                        # one-time
 
-        res = self.client.post('/auth/login/', {'username': 'adm', 'password': 'Brand@New2026'}, format='json')
+        res = self.client.post('/auth/login/', {'username': 'adm', 'password': 'Brand@New2026', 'role': 'ADMIN'}, format='json')
         self.assertEqual(res.status_code, 200)
         self.auth(old_access)
         self.assertEqual(self.client.get('/auth/me/').status_code, 401)  # old sessions logged out
@@ -217,7 +217,7 @@ class SessionTests(BaseAPITestCase):
         make_admin(self.school, username='adm', password='Admin@12345')
 
     def login_pair(self):
-        res = self.client.post('/auth/login/', {'username': 'adm', 'password': 'Admin@12345'}, format='json')
+        res = self.client.post('/auth/login/', {'username': 'adm', 'password': 'Admin@12345', 'role': 'ADMIN'}, format='json')
         return res.data['data']['access_token'], res.data['data']['refresh_token']
 
     def test_logout_all_devices(self):

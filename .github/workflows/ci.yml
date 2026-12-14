@@ -42,7 +42,7 @@ jobs:
       - name: Lint (undefined names / syntax errors)
         run: ruff check --select F821,E9 .
       - name: Tests (scripts/)
-        run: python scripts/run_tests.py
+        run: python scripts/run_tests.py scripts feeStucture state school_profile.test_filter_validation
       - name: Migrations are complete and apply on MySQL
         run: |
           python manage.py makemigrations --check --dry-run

@@ -192,52 +192,14 @@ from .serializers import ClassroomSerializer
 
 
 class SchoolAdminClassroomListView(APIView):
-    permission_classes = [IsAuthenticated]
-
     def post(self, request):
         user = request.user
-
-        # Allow school administrators and teachers to view classrooms.
-        allowed_roles = {
-            User.Role.ADMIN,
-            User.Role.TEACHER,
-        }
-
-        if user.role not in allowed_roles:
-            return Response({
-                'msg': 'Only school administrators and teachers can access this API.',
-                'status': 'error',
-                'data': []
-            }, status=status.HTTP_403_FORBIDDEN)
-
-        # Get the school from the authenticated user.
-        school_id = user.school_id
-
+        school_id = request.data.get('school_id') or request.data.get('school') if user.role == User.Role.SUPERADMIN else user.school_id
         if not school_id:
-            return Response({
-                'msg': 'No school is assigned to this user.',
-                'status': 'error',
-                'data': []
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        # Return only classrooms belonging to the user's school.
-        classrooms = Classroom.objects.filter(
-            school_id=school_id
-        ).order_by('id')
-
-        serializer = ClassroomSerializer(
-            classrooms,
-            many=True,
-            context={'request': request}
-        )
-
-        return Response({
-            'msg': 'Classrooms retrieved successfully.',
-            'status': 'success',
-            'school_id': school_id,
-            'total_classrooms': len(serializer.data),
-            'data': serializer.data
-        }, status=status.HTTP_200_OK)
+            return Response({'status': 'error', 'msg': 'School ID is required.', 'data': []}, status=400)
+        rows = Classroom.objects.filter(school_id=school_id).order_by('id')
+        serializer = ClassroomSerializer(rows, many=True, context={'request': request})
+        return Response({'status': 'success', 'msg': 'Records retrieved successfully.', 'school_id': school_id, 'data': serializer.data}, status=200)
 
 
 class ClassroomFilterView(APIView): 
