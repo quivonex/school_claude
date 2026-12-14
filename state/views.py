@@ -419,18 +419,18 @@ class PincodeLookupAPIView(APIView):
             )
 
         # Pincode validation
-        if not re.fullmatch(r"[1-9][0-9]{5}", pincode):
+        if not re.fullmatch(r"[1-9][0-9]{1,5}", pincode):
             return Response(
                 {
                     "status": "error",
-                    "message": "Enter a valid 6-digit pincode."
+                    "message": "Enter 2 to 6 digits of a valid pincode."
                 },
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         # Fetch locations from database
         locations = LocationMaster.objects.filter(
-            pincode=pincode,
+            pincode__startswith=pincode,
             is_active=True,
             flag=True
         ).select_related(
@@ -442,6 +442,27 @@ class PincodeLookupAPIView(APIView):
             "office_name"
         )
 
+        # Keep full-PIN lookups complete. Limit only broad prefix searches.
+        partial = len(pincode) < 6
+        if partial:
+            from django.db.models import Q
+
+            query = str(request.data.get("query") or "").strip()[:100]
+            if query:
+                locations = locations.filter(
+                    Q(locality__icontains=query)
+                    | Q(office_name__icontains=query)
+                    | Q(district__district_name__icontains=query)
+                    | Q(taluka__taluka_name__icontains=query)
+                    | Q(pincode__startswith=query)
+                )
+            locations = locations.order_by("pincode", "locality", "office_name", "id")
+            rows = list(locations[:51])
+            has_more = len(rows) > 50
+            locations = rows[:50]
+        else:
+            has_more = False
+
         serializer = LocationMasterSerializer(
             locations,
             many=True
@@ -450,7 +471,7 @@ class PincodeLookupAPIView(APIView):
         data = serializer.data
 
         # Pincode not found
-        if not data:
+        if not data and not partial:
             return Response(
                 {
                     "status": "error",
@@ -468,6 +489,7 @@ class PincodeLookupAPIView(APIView):
                 "message": "Location data fetched successfully.",
                 "pincode": pincode,
                 "count": len(data),
+                "has_more": has_more,
                 "data": data
             },
             status=status.HTTP_200_OK
