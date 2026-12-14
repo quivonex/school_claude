@@ -408,18 +408,20 @@ class PincodeLookupAPIView(APIView):
             request.data.get("pincode", "")
         ).strip()
 
-        # Required field validation
-        if not pincode:
+        query = str(request.data.get("query") or "").strip()[:100]
+
+        # Allow a locality-name search even when PIN is empty.
+        if not pincode and len(query) < 2:
             return Response(
                 {
                     "status": "error",
-                    "message": "Pincode is required."
+                    "message": "Enter a pincode or at least 2 characters of a locality name."
                 },
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         # Pincode validation
-        if not re.fullmatch(r"[1-9][0-9]{1,5}", pincode):
+        if pincode and not re.fullmatch(r"[1-9][0-9]{1,5}", pincode):
             return Response(
                 {
                     "status": "error",
@@ -447,7 +449,6 @@ class PincodeLookupAPIView(APIView):
         if partial:
             from django.db.models import Q
 
-            query = str(request.data.get("query") or "").strip()[:100]
             if query:
                 locations = locations.filter(
                     Q(locality__icontains=query)
