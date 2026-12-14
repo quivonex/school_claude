@@ -405,6 +405,7 @@ POLICY = {
     'staff/staff/list/':   STAFF_READ,
 
     # ---- state -------------------------------------------------------
+    'state/location/create/': SUPERADMIN_ONLY,
     'state/state_create/':   SUPERADMIN_ONLY,
     'state/state_update/':   SUPERADMIN_ONLY,
     'state/state_delete/':   SUPERADMIN_ONLY,

@@ -26,6 +26,7 @@ urlpatterns = [
     path('taluka_retrieveAll_Active/',views.TalukaListActiveAPIView.as_view()),
     
     
+    path("location/create/", views.ManualLocationCreateAPIView.as_view(), name="manual_location_create"),
     path("pincode/",views.PincodeLookupAPIView.as_view(),name="pincode_lookup"),
     path("pincode/search/",views.PincodeSearchAPIView.as_view(),name="pincode_search"),
  

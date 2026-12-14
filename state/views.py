@@ -534,3 +534,20 @@ class PincodeSearchAPIView(APIView):
             },
             status=status.HTTP_200_OK
         )        
+
+from accounts.utils import IsSuperAdmin
+from .serializers import ManualLocationSerializer
+
+
+class ManualLocationCreateAPIView(APIView):
+    permission_classes = [IsSuperAdmin]
+
+    def post(self, request):
+        serializer = ManualLocationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        location = serializer.save()
+        return Response({
+            "status": "success",
+            "message": "Location saved successfully.",
+            "data": LocationMasterSerializer(location).data,
+        }, status=status.HTTP_200_OK)
