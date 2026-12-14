@@ -8,7 +8,7 @@ urlpatterns = [
     path('teacher_delete/',views.TeacherProfileDeleteView.as_view(), name='teacher_delete'),
     path('teacher_document_upload/',views.TeacherDocumentUploadView.as_view(), name='teacher_document_upload'),
     path('teacher_document_retrieve/',views.TeacherDocumentRetrieveView.as_view(), name='teacher_document_retrieve'),
-    # 
+    path('admin/teachers/list/',views.SchoolAdminTeacherListView.as_view(),name='school-admin-teacher-list'),# 
 
     path("teachers-by-school/",views.TeacherProfileListBySchoolView.as_view(), name="teachers-by-school"),
     path('teacher_login/',views.TeacherLoginView.as_view(), name='teacher_login'),

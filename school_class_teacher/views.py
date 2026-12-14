@@ -22,7 +22,7 @@ from teachar_student_leave_app.models import teacher_leave_appDetails
 from superuser.models import TeacherReportingRequest
 from school_profile.filters import apply_filters
 from student_profile.serializers import StudentProfileSerializer2
-
+from rest_framework.permissions import IsAuthenticated
 from superuser.serializers import SuperAdminSerializer
 
 # Matplotlib & I/O
@@ -146,10 +146,11 @@ class TeacherProfileCreateView(APIView):
 
         data = request.data.copy()
         data["school"] = school_instance.id
+        data["is_active"] = True
 
         teacher_serializer = TeacherProfileSerializer(data=data)
         if teacher_serializer.is_valid():
-            teacher_instance = teacher_serializer.save(school=school_instance, **audit_kwargs(request, 'created_by'))
+            teacher_instance = teacher_serializer.save(school=school_instance,is_active=True,**audit_kwargs(request, 'created_by'))
 
             # 🔹 Create reporting request with status "Pending"
             TeacherReportingRequest.objects.create(
@@ -428,6 +429,46 @@ from school_classroom.models import Classroom
 from school_profile.models import schoolDetails
 from school_classroom.serializers import ClassroomSerializer
 
+class SchoolAdminTeacherListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+
+        # Allow only school administrators
+        if user.role != User.Role.ADMIN:
+            return Response({
+                "message": "Only school administrators can access this API.",
+                "status": "error"
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        # Get school ID from the authenticated user
+        school_id = user.school_id
+
+        if not school_id:
+            return Response({
+                "message": "No school is assigned to this administrator.",
+                "status": "error"
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        # Fetch teachers belonging to the administrator's school
+        teachers = teacherProfile.objects.filter(
+            school_id=school_id
+        ).order_by("-id")
+
+        serializer = TeacherProfileSerializernew(
+            teachers,
+            many=True,
+            context={"request": request}
+        )
+
+        return Response({
+            "message": "Teachers retrieved successfully",
+            "status": "success",
+            "school_id": school_id,
+            "total_teachers": len(serializer.data),
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)
 class TeacherLoginView(APIView):
     """
     Teacher login. Authenticates against accounts.User (role=TEACHER) and

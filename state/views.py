@@ -1,7 +1,8 @@
 from rest_framework.permissions import AllowAny
 from accounts.utils import OptionalJWTAuthentication
 from django.shortcuts import render
-
+from django.core.cache import cache
+import requests
 # Create your views here.
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -9,6 +10,54 @@ from rest_framework import status
 from .models import State,District,Taluka
 from .serializers import StateSerializer,DistrictSerializer,TalukaSerializer
 from django.shortcuts import get_object_or_404
+from decimal import Decimal
+from django.conf import settings
+import hashlib
+import re
+from .models import LocationMaster
+from .serializers import LocationMasterSerializer
+
+
+
+def get_pincode_details(pin_code):
+
+    cache_key = f"postal_pincode_{pin_code}"
+
+    cached_data = cache.get(cache_key)
+
+    if cached_data is not None:
+        return cached_data
+
+    url = f"https://api.postalpincode.in/pincode/{pin_code}"
+
+    headers = {
+        "User-Agent": "Mozilla/5.0",
+        "Accept": "application/json"
+    }
+
+    response = requests.get(
+        url,
+        headers=headers,
+        timeout=30
+    )
+
+    response.raise_for_status()
+
+    result = response.json()
+
+    if not result or result[0].get("Status") != "Success":
+        return []
+
+    post_offices = result[0].get("PostOffice") or []
+
+    if post_offices:
+        cache.set(
+            cache_key,
+            post_offices,
+            timeout=86400
+        )
+
+    return post_offices
 
 # CREATE
 class StateCreateAPIView(APIView):
@@ -342,3 +391,123 @@ class TalukaDeleteAPIView(APIView):
         taluka_instance.flag = False
         taluka_instance.save()
         return Response({'msg': 'Taluka deleted successfully', 'status': 'success'}, status=200)
+
+
+
+            
+
+
+
+class PincodeLookupAPIView(APIView):
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+
+        pincode = str(
+            request.data.get("pincode", "")
+        ).strip()
+
+        # Required field validation
+        if not pincode:
+            return Response(
+                {
+                    "status": "error",
+                    "message": "Pincode is required."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Pincode validation
+        if not re.fullmatch(r"[1-9][0-9]{5}", pincode):
+            return Response(
+                {
+                    "status": "error",
+                    "message": "Enter a valid 6-digit pincode."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Fetch locations from database
+        locations = LocationMaster.objects.filter(
+            pincode=pincode,
+            is_active=True,
+            flag=True
+        ).select_related(
+            "state",
+            "district",
+            "taluka"
+        ).order_by(
+            "locality",
+            "office_name"
+        )
+
+        serializer = LocationMasterSerializer(
+            locations,
+            many=True
+        )
+
+        data = serializer.data
+
+        # Pincode not found
+        if not data:
+            return Response(
+                {
+                    "status": "error",
+                    "message": "No location found for this pincode.",
+                    "pincode": pincode,
+                    "count": 0,
+                    "data": []
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        return Response(
+            {
+                "status": "success",
+                "message": "Location data fetched successfully.",
+                "pincode": pincode,
+                "count": len(data),
+                "data": data
+            },
+            status=status.HTTP_200_OK
+        )            
+        
+class PincodeSearchAPIView(APIView):
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+
+        pincode = str(
+            request.data.get("pincode", "")
+        ).strip()
+
+        if not re.fullmatch(r"[1-9][0-9]{0,5}", pincode):
+            return Response(
+                {
+                    "status": "error",
+                    "message": "Enter a valid pincode prefix."
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        pincodes = list(
+            LocationMaster.objects.filter(
+                pincode__startswith=pincode,
+                is_active=True,
+                flag=True
+            )
+            .order_by("pincode")
+            .values_list("pincode", flat=True)
+            .distinct()[:30]
+        )
+
+        return Response(
+            {
+                "status": "success",
+                "count": len(pincodes),
+                "data": pincodes
+            },
+            status=status.HTTP_200_OK
+        )        

@@ -24,6 +24,11 @@ urlpatterns = [
     path('taluka_delete/',views.TalukaDeleteAPIView.as_view()),
     path('taluka_retrieveAll/',views.TalukaListAPIView.as_view()),
     path('taluka_retrieveAll_Active/',views.TalukaListActiveAPIView.as_view()),
+    
+    
+    path("pincode/",views.PincodeLookupAPIView.as_view(),name="pincode_lookup"),
+    path("pincode/search/",views.PincodeSearchAPIView.as_view(),name="pincode_search"),
+ 
 
 # StateListActiveAPIView
 

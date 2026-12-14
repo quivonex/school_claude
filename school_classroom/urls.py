@@ -5,7 +5,7 @@ urlpatterns = [
     
     path('create_classroom/',views.ClassroomCreateAPIView.as_view(), name='create-classroom'),
     path('retrieve_classroom/',views.ClassroomRetrieveAPIView.as_view(), name='classroom-retrieve'),
-    path('retrieve_all_classroom/',views.AllClassroomRetrieveAPIView.as_view(), name='classroom-retrieve'),
+    path('retrieve_all_classroom/',views.SchoolAdminClassroomListView.as_view(), name='classroom-retrieve'),
     path('update_classroom/',views.ClassroomUpdateAPIView.as_view(), name='classroom-update'),
     path('classroom_filter/',views.ClassroomFilterView.as_view()),
 # 

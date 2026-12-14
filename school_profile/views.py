@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.shortcuts import render
 from django.contrib.auth.hashers import check_password,make_password
-
+from rest_framework.permissions import IsAuthenticated
 # from student_profile.models import StudentProfile
 from student_profile.models import StudentProfile
 from superuser.firebase_utils import send_push_notification
@@ -18,9 +18,9 @@ from school_profile.filters import apply_filters
 from .models import AdminProfile, schoolDetails
 from rest_framework.permissions import AllowAny
 from accounts.models import User
-from accounts.utils import AuthError, SettingsScopedThrottle, authenticate, issue_tokens, locked_response
+from accounts.utils import AuthError, SettingsScopedThrottle, authenticate, issue_tokens, locked_response 
 from .serializers import AdminProfileSerializer, schoolDetailsSerializer, NoticeSerializer
-from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
 # views.py
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -75,8 +75,22 @@ class TrustUpdateAPIView(APIView):
             'errors': serializer.errors
         }, status=status.HTTP_400_BAD_REQUEST)
 
+class TrustListAPIView(APIView):
+    permission_classes = [IsAuthenticated]
 
+    def post(self, request):
+        trusts = Trust.objects.filter(
+            is_active=True,
+            flag=False
+        ).order_by('name')
 
+        serializer = TrustSerializer(trusts, many=True)
+
+        return Response({
+            'msg': 'Trust list retrieved successfully',
+            'status': 'success',
+            'data': serializer.data
+        }, status=status.HTTP_200_OK)
 
 class TrustRetrieveAPIView(APIView):
     def post(self, request):
@@ -218,7 +232,7 @@ class SchoolMasterRetrieveAPIView(APIView):
 
 
 class SchoolDetailsUpdateByIdAPIView(APIView):
-    parser_classes = (MultiPartParser, FormParser)
+    parser_classes = (MultiPartParser, FormParser, JSONParser)
 
     def post(self, request):
         school_id = request.data.get('id')

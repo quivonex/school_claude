@@ -91,9 +91,37 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 
 class LoginSerializer(serializers.Serializer):
-    username = serializers.CharField()
-    password = serializers.CharField(trim_whitespace=False)
-    role = serializers.ChoiceField(choices=User.Role.choices, required=False)
+
+    username = serializers.CharField(
+        required=True,
+        error_messages={
+            "required": "Username is required.",
+            "blank": "Please enter your username."
+        }
+    )
+
+    password = serializers.CharField(
+        required=True,
+        trim_whitespace=False,
+        write_only=True,
+        error_messages={
+            "required": "Password is required.",
+            "blank": "Please enter your password."
+        }
+    )
+
+    role = serializers.ChoiceField(
+        choices=User.Role.choices,
+        required=True,
+        allow_blank=False,
+        allow_null=False,
+        error_messages={
+            "required": "Please select your role.",
+            "blank": "Please select your role.",
+            "null": "Please select your role.",
+            "invalid_choice": "Please select a valid role."
+        }
+    )
 
 
 class RefreshSerializer(serializers.Serializer):

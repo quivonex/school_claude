@@ -22,6 +22,7 @@ class TeacherProfileSerializernew(TeacherAccountMixin, serializers.ModelSerializ
         return f"{obj.first_name or ''} {obj.middel_name or ''} {obj.last_name or ''}".strip()
     
 class TeacherProfileSerializer(TeacherAccountMixin, serializers.ModelSerializer):
+    is_active = serializers.BooleanField(required=True)
     previous_school_release_date = serializers.DateField(format="%Y-%m-%d", required=False, allow_null=True)
     class Meta:
         model = teacherProfile

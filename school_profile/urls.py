@@ -6,6 +6,8 @@ urlpatterns = [
     path('trust_create/', views.TrustCreateAPIView.as_view()),
     path('trust_retrive/', views.TrustRetrieveAPIView.as_view()),
     path('trust_update/',views.TrustUpdateAPIView.as_view(),),
+    path('trust_list/', views.TrustListAPIView.as_view()),
+    
 
     path('school_create/', views.schoolMasterCreateAPIView.as_view()),
     path('school_retrive/', views.SchoolMasterRetrieveAPIView.as_view()),

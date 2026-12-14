@@ -7,7 +7,7 @@ from django.core.validators import RegexValidator,validate_email
 # from school_class_teacher.models import teacherProfile
 # from school_attendance import school_class_teacher
 # from student_profile.models import StudentProfile
-from state.models import District, State,Taluka
+from state.models import State, District, Taluka, LocationMaster
 
 class Trust(models.Model):
     name = models.CharField(max_length=255)
@@ -61,7 +61,7 @@ class schoolDetails(models.Model):
     email_id = models.TextField(blank=False)
     contact_number = models.TextField(blank=False)
     address = models.TextField(blank=True, null=True)
-    pin_code = models.CharField(max_length=6, blank=False, validators=[RegexValidator(regex=r'^\d{6}$', message='Pin code must be exactly 6 digits.')])
+    pin_code = models.CharField(max_length=6,blank=False,validators=[RegexValidator(regex=r'^[1-9][0-9]{5}$',message="Enter a valid 6-digit pincode.")])
     grant_certificate = models.ImageField(upload_to='grant_certificate/', blank=True, null=True)
     trust_description = models.TextField(blank=True, null=True)
     telephone_number = models.CharField(max_length=15, blank=False,null=True )
@@ -92,9 +92,12 @@ class schoolDetails(models.Model):
     )
     trust_name = models.CharField(max_length=255, blank=False, )
     trust= models.ForeignKey(Trust, on_delete=models.CASCADE,  blank=True, null=True) 
+    country = models.CharField(max_length=100,default="India")
     state= models.ForeignKey(State, on_delete=models.CASCADE,  blank=True, null=True) 
     district= models.ForeignKey(District, on_delete=models.CASCADE,  blank=True, null=True) 
-    taluka= models.ForeignKey(Taluka, on_delete=models.CASCADE,  blank=True, null=True) 
+    taluka= models.ForeignKey(Taluka, on_delete=models.CASCADE,  blank=True, null=True)
+    locality = models.CharField(max_length=255,blank=True,null=True)
+    location = models.ForeignKey(LocationMaster,on_delete=models.PROTECT,related_name="schools",blank=True,null=True)                            
 
     # District Taluka
 

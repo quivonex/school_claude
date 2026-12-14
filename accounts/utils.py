@@ -40,12 +40,14 @@ def get_profile_model(role):
 # Errors
 # ---------------------------------------------------------------------------
 class AuthError(Exception):
+
     MISSING_CREDENTIALS = 'missing_credentials'
     USER_NOT_FOUND = 'user_not_found'
     INVALID_PASSWORD = 'invalid_password'
     INACTIVE = 'inactive'
     INVALID_TOKEN = 'invalid_token'
-    LOCKED = 'locked'  # batch 5: too many wrong passwords
+    LOCKED = 'locked'
+    INVALID_ROLE = 'invalid_role'
 
     def __init__(self, code, message=''):
         self.code = code
@@ -119,45 +121,124 @@ def update_account(user, *, username=None, password=None, **fields):
     return user
 
 
-# ---------------------------------------------------------------------------
-# Authentication / JWT
-# ---------------------------------------------------------------------------
 def authenticate(username, password, role=None):
-    """Returns the User or raises AuthError. `role` limits which accounts may log in."""
-    if not username or not password:
-        raise AuthError(AuthError.MISSING_CREDENTIALS, 'Username and password are required.')
-    qs = User.objects.filter(username__iexact=str(username).strip())
-    if role:
-        qs = qs.filter(role__in=role if isinstance(role, (list, tuple)) else [role])
-    user = qs.first()
-    if user is None:
-        raise AuthError(AuthError.USER_NOT_FOUND, 'User not found.')
 
-    # Batch 5: lockout after LOGIN_MAX_FAILED wrong passwords (even a right password is refused while locked)
     from django.conf import settings
     from django.utils import timezone
+
+    if not username or not password:
+        raise AuthError(
+            AuthError.MISSING_CREDENTIALS,
+            'Username and password are required.'
+        )
+
+    # Find user by username
+    user = User.objects.filter(
+        username__iexact=str(username).strip()
+    ).first()
+
+    if user is None:
+        raise AuthError(
+            AuthError.USER_NOT_FOUND,
+            'Invalid credentials.'
+        )
+
     now = timezone.now()
+
+    # Check account lock
     if user.locked_until and user.locked_until > now:
-        minutes = max(1, int((user.locked_until - now).total_seconds() // 60) + 1)
-        raise AuthError(AuthError.LOCKED, f'Too many failed attempts. Try again in {minutes} minute(s).')
+
+        minutes = max(
+            1,
+            int(
+                (user.locked_until - now).total_seconds() // 60
+            ) + 1
+        )
+
+        raise AuthError(
+            AuthError.LOCKED,
+            f'Too many failed attempts. '
+            f'Try again in {minutes} minute(s).'
+        )
+
+    # Validate password
     if not user.check_password(str(password)):
+
         user.failed_login_attempts += 1
+
         fields = ['failed_login_attempts']
+
         if user.failed_login_attempts >= settings.LOGIN_MAX_FAILED:
-            user.locked_until = now + timezone.timedelta(minutes=settings.LOGIN_LOCK_MINUTES)
+
+            user.locked_until = now + timezone.timedelta(
+                minutes=settings.LOGIN_LOCK_MINUTES
+            )
+
             user.failed_login_attempts = 0
+
             fields.append('locked_until')
-            User.objects.filter(pk=user.pk).update(**{f: getattr(user, f) for f in fields})
-            raise AuthError(AuthError.LOCKED, f'Too many failed attempts. Try again in '
-                                              f'{settings.LOGIN_LOCK_MINUTES} minute(s).')
-        User.objects.filter(pk=user.pk).update(**{f: getattr(user, f) for f in fields})
-        raise AuthError(AuthError.INVALID_PASSWORD, 'Invalid credentials.')
+
+            User.objects.filter(pk=user.pk).update(
+                **{
+                    field: getattr(user, field)
+                    for field in fields
+                }
+            )
+
+            raise AuthError(
+                AuthError.LOCKED,
+                f'Too many failed attempts. Try again in '
+                f'{settings.LOGIN_LOCK_MINUTES} minute(s).'
+            )
+
+        User.objects.filter(pk=user.pk).update(
+            **{
+                field: getattr(user, field)
+                for field in fields
+            }
+        )
+
+        raise AuthError(
+            AuthError.INVALID_PASSWORD,
+            'Invalid credentials.'
+        )
+
+    # Check active account
     if not user.is_active:
-        raise AuthError(AuthError.INACTIVE, 'This account is disabled.')
+        raise AuthError(
+            AuthError.INACTIVE,
+            'This account is disabled.'
+        )
+
+    # Validate selected role
+    if role is not None:
+
+        allowed_roles = (
+            role if isinstance(role, (list, tuple))
+            else [role]
+        )
+
+        if user.role not in allowed_roles:
+            raise AuthError(
+                AuthError.INVALID_ROLE,
+                'Incorrect role selected. '
+                'Please select your correct role.'
+            )
+
+    # Reset failed login attempts
     if user.failed_login_attempts or user.locked_until:
-        User.objects.filter(pk=user.pk).update(failed_login_attempts=0, locked_until=None)
-        user.failed_login_attempts, user.locked_until = 0, None
+
+        User.objects.filter(pk=user.pk).update(
+            failed_login_attempts=0,
+            locked_until=None
+        )
+
+        user.failed_login_attempts = 0
+        user.locked_until = None
+
+    # Update last login
     update_last_login(None, user)
+
     return user
 
 

@@ -99,26 +99,86 @@ class RegisterAPIView(APIView):
 
 
 class LoginAPIView(APIView):
+
     permission_classes = [AllowAny]
-    authentication_classes = []  # an old/expired token must not block login
+    authentication_classes = []
     throttle_classes = [SettingsScopedThrottle]
     throttle_scope = 'login'
 
     def post(self, request):
+
         serializer = LoginSerializer(data=request.data)
+
+        # Validate required fields
         if not serializer.is_valid():
-            return error('Username and password are required.', serializer.errors)
+
+            errors = serializer.errors
+
+            if 'role' in errors:
+                message = str(errors['role'][0])
+
+            elif 'username' in errors:
+                message = str(errors['username'][0])
+
+            elif 'password' in errors:
+                message = str(errors['password'][0])
+
+            else:
+                message = 'Validation failed.'
+
+            return error(
+                message,
+                errors,
+                status.HTTP_400_BAD_REQUEST
+            )
+
         data = serializer.validated_data
+
         try:
-            user = authenticate(data['username'], data['password'], role=data.get('role'))
+
+            user = authenticate(
+                username=data['username'],
+                password=data['password'],
+                role=data['role']
+            )
+
         except AuthError as exc:
+
+            # Account locked
             if exc.code == AuthError.LOCKED:
                 return locked_response(exc)
-            if exc.code == AuthError.INACTIVE:
-                return error(exc.message, exc.code, status.HTTP_403_FORBIDDEN)
-            return error('Invalid credentials.', exc.code, status.HTTP_401_UNAUTHORIZED)
-        return success('Login successful.', {**issue_tokens(user), 'user': UserSerializer(user).data})
 
+            # Account inactive
+            if exc.code == AuthError.INACTIVE:
+                return error(
+                    exc.message,
+                    exc.code,
+                    status.HTTP_403_FORBIDDEN
+                )
+
+            # Incorrect role selected
+            if exc.code == AuthError.INVALID_ROLE:
+                return error(
+                    exc.message,
+                    exc.code,
+                    status.HTTP_403_FORBIDDEN
+                )
+
+            # Invalid username or password
+            return error(
+                'Invalid credentials.',
+                exc.code,
+                status.HTTP_401_UNAUTHORIZED
+            )
+
+        # Generate tokens only after successful validation
+        return success(
+            'Login successful.',
+            {
+                **issue_tokens(user),
+                'user': UserSerializer(user).data
+            }
+        )
 
 class TokenRefreshAPIView(APIView):
     permission_classes = [AllowAny]
@@ -221,89 +281,752 @@ def _refresh_token_current(token):
     return user is not None and refresh.get('tv', 0) == user.token_version
 
 
+GENERIC_FORGOT_MSG = (
+    'If an account with an e-mail address exists, '
+    'a code has been sent to it.'
+)
+
+
 def _find_user(data):
-    username, email = (data.get('username') or '').strip(), (data.get('email') or '').strip()
+
+    username = str(
+        data.get('username') or ''
+    ).strip()
+
+    email = str(
+        data.get('email') or ''
+    ).strip()
+
     if username:
-        return User.objects.filter(username__iexact=username).first()
-    if email:
-        user = User.objects.filter(email__iexact=email).first()
-        if user is None:  # students: the parent's e-mail on the profile
-            from student_profile.models import StudentProfile
-            student = StudentProfile.objects.filter(parent_email__iexact=email, user__isnull=False).first()
-            user = student.user if student else None
+
+        users = User.objects.filter(
+            username__iexact=username
+        )
+
+        user = users.first() if users.count() == 1 else None
+
+        if user and email:
+
+            registered_email = reset_email_for(user)
+
+            if (
+                not registered_email
+                or registered_email.casefold() != email.casefold()
+            ):
+                return None
+
         return user
+
+    if email:
+
+        users = User.objects.filter(
+            email__iexact=email
+        )
+
+        if users.exists():
+            return users.first() if users.count() == 1 else None
+
+        # Student parent email support
+        from student_profile.models import StudentProfile
+
+        students = StudentProfile.objects.filter(
+            parent_email__iexact=email,
+            user__isnull=False
+        )
+
+        if students.count() == 1:
+            return students.first().user
+
     return None
 
 
 def reset_email_for(user):
-    """Where the code goes: the account e-mail, or the parent's e-mail for students."""
+
     if user.email:
-        return user.email
-    profile = user.profile if user.role == User.Role.STUDENT else None
-    return getattr(profile, 'parent_email', None) or None
+        return user.email.strip()
+
+    if user.role == User.Role.STUDENT:
+
+        profile = user.profile
+
+        return getattr(
+            profile,
+            'parent_email',
+            None
+        ) or None
+
+    return None
+
+
+def can_reset_password(user):
+
+    if not user or not user.is_active or not user.flag:
+        return False
+
+    if user.role == User.Role.DRIVER:
+
+        driver = user.profile
+
+        return bool(
+            driver
+            and driver.is_active
+            and driver.flag
+        )
+
+    return True
 
 
 class ForgotPasswordAPIView(APIView):
+
     permission_classes = [AllowAny]
     authentication_classes = []
+
     throttle_classes = [SettingsScopedThrottle]
     throttle_scope = 'otp'
 
     def post(self, request):
-        if not (request.data.get('username') or request.data.get('email')):
-            return error('username or email is required.')
-        user = _find_user(request.data)
-        email = reset_email_for(user) if user and user.is_active else None
+
+        from django.db import transaction
+        from django.core.validators import validate_email
+        from django.core.mail import EmailMultiAlternatives
+        from django.utils.html import escape
+
+        username = str(
+            request.data.get('username') or ''
+        ).strip()
+
+        email = str(
+            request.data.get('email') or ''
+        ).strip()
+
+        # 1. Required field validation
+        if not username and not email:
+            return error(
+                'Username or email is required.',
+                'missing_credentials',
+                status.HTTP_400_BAD_REQUEST
+            )
+
+        # 2. Email format validation
         if email:
-            since = timezone.now() - timezone.timedelta(hours=1)
-            if PasswordResetOTP.objects.filter(user=user, created_at__gte=since).count() < settings.OTP_MAX_PER_HOUR:
-                code = f'{secrets.randbelow(10 ** settings.OTP_LENGTH):0{settings.OTP_LENGTH}d}'
-                PasswordResetOTP.objects.filter(user=user, used_at__isnull=True).update(used_at=timezone.now())
-                PasswordResetOTP.objects.create(
-                    user=user, code_hash=make_password(code), sent_to=email,
-                    expires_at=timezone.now() + timezone.timedelta(minutes=settings.OTP_TTL_MINUTES))
-                try:
-                    # Batch 7: sent by the Celery worker when one is configured, else right away
-                    run_task(send_email_task, 'Password reset code',
-                             f'Your password reset code is {code}. It is valid for {settings.OTP_TTL_MINUTES} '
-                             f'minutes. If you did not ask for it, ignore this e-mail.',
-                             [email], settings.DEFAULT_FROM_EMAIL)
-                except Exception as exc:  # e-mail problems must not reveal anything to the caller
-                    logger.error('Password reset e-mail failed for user %s: %s', user.pk, exc)
-        # Same answer whether or not the account exists (no account guessing).
-        return success(GENERIC_FORGOT_MSG)
+            try:
+                validate_email(email)
+
+            except DjangoValidationError:
+                return error(
+                    'Please enter a valid email address.',
+                    'invalid_email',
+                    status.HTTP_400_BAD_REQUEST
+                )
+
+        # 3. Check registered user
+        user = _find_user(request.data)
+
+        if user is None:
+            return error(
+                'Email or username is not registered.',
+                'user_not_found',
+                status.HTTP_404_NOT_FOUND
+            )
+
+        # 4. Check account status
+        if not can_reset_password(user):
+            return error(
+                'This account is disabled. '
+                'Please contact your administrator.',
+                'account_disabled',
+                status.HTTP_403_FORBIDDEN
+            )
+
+        with transaction.atomic():
+
+            user = User.objects.select_for_update().filter(
+                pk=user.pk
+            ).first()
+
+            if not can_reset_password(user):
+                return error(
+                    'This account is unavailable or disabled.',
+                    'account_disabled',
+                    status.HTTP_403_FORBIDDEN
+                )
+
+            # 5. Check registered email
+            registered_email = reset_email_for(user)
+
+            if not registered_email:
+                return error(
+                    'No email is registered for this account. '
+                    'Please contact your school administrator.',
+                    'email_not_registered',
+                    status.HTTP_400_BAD_REQUEST
+                )
+
+            if (
+                email
+                and registered_email.casefold() != email.casefold()
+            ):
+                return error(
+                    'Email does not match the registered email.',
+                    'email_mismatch',
+                    status.HTTP_400_BAD_REQUEST
+                )
+
+            now = timezone.now()
+
+            since = now - timezone.timedelta(hours=1)
+
+            # 6. OTP request limit
+            otp_count = PasswordResetOTP.objects.filter(
+                user=user,
+                created_at__gte=since
+            ).count()
+
+            if otp_count >= settings.OTP_MAX_PER_HOUR:
+                return error(
+                    'OTP request limit exceeded. '
+                    'Please try again later.',
+                    'otp_limit_exceeded',
+                    status.HTTP_429_TOO_MANY_REQUESTS
+                )
+
+            # 7. Generate six-digit OTP
+            code = f'{secrets.randbelow(1000000):06d}'
+
+            # 8. Invalidate previous OTPs
+            PasswordResetOTP.objects.filter(
+                user=user,
+                used_at__isnull=True
+            ).update(
+                used_at=now
+            )
+
+            # 9. Save OTP hash
+            otp_record = PasswordResetOTP.objects.create(
+                user=user,
+                code_hash=make_password(code),
+                sent_to=registered_email,
+                expires_at=now + timezone.timedelta(
+                    minutes=settings.OTP_TTL_MINUTES
+                )
+            )
+
+            # 10. Professional HTML email template
+            user_name = (
+                user.full_name
+                or user.get_full_name()
+                or user.username
+            )
+
+            safe_user_name = escape(user_name)
+
+            expiry_minutes = settings.OTP_TTL_MINUTES
+            year = now.year
+
+            otp_boxes = ''.join(
+                f"""
+                <td align="center" style="
+                    width: 36px;
+                    height: 52px;
+                    background-color: #ffffff;
+                    border: 1px solid #cbd5e1;
+                    border-radius: 8px;
+                    font-size: 27px;
+                    font-weight: bold;
+                    color: #173b67;
+                ">
+                    {digit}
+                </td>
+                """
+                for digit in code
+            )
+
+            html_content = f"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+                <meta charset="UTF-8">
+                <meta name="viewport"
+                      content="width=device-width, initial-scale=1.0">
+                <title>Password Reset OTP</title>
+            </head>
+
+            <body style="
+                margin: 0;
+                padding: 20px;
+                background-color: #f1f5f9;
+                font-family: Arial, Helvetica, sans-serif;
+                color: #334155;
+            ">
+
+                <table width="100%"
+                       cellpadding="0"
+                       cellspacing="0"
+                       role="presentation">
+
+                    <tr>
+                        <td align="center">
+
+                            <table width="100%"
+                                   cellpadding="0"
+                                   cellspacing="0"
+                                   role="presentation"
+                                   style="
+                                       max-width: 600px;
+                                       background-color: #ffffff;
+                                       border: 1px solid #e2e8f0;
+                                       border-radius: 14px;
+                                       overflow: hidden;
+                                   ">
+
+                                <!-- Header -->
+                                <tr>
+                                    <td align="center" style="
+                                        background-color: #173b67;
+                                        padding: 32px 20px;
+                                    ">
+
+                                        <h1 style="
+                                            color: #ffffff;
+                                            font-size: 24px;
+                                            margin: 0 0 10px;
+                                        ">
+                                            School Management System
+                                        </h1>
+
+                                        <p style="
+                                            color: #dbeafe;
+                                            font-size: 13px;
+                                            margin: 0;
+                                            letter-spacing: 1px;
+                                        ">
+                                            SECURE ACCOUNT SERVICES
+                                        </p>
+
+                                    </td>
+                                </tr>
+
+                                <!-- Main Content -->
+                                <tr>
+                                    <td style="padding: 30px 20px;">
+
+                                        <h2 style="
+                                            text-align: center;
+                                            color: #173b67;
+                                            font-size: 24px;
+                                            margin: 0 0 25px;
+                                        ">
+                                            Password Reset Request
+                                        </h2>
+
+                                        <p style="font-size: 15px;">
+                                            Hello,
+                                            <strong>
+                                                {safe_user_name}
+                                            </strong>
+                                        </p>
+
+                                        <p style="
+                                            font-size: 14px;
+                                            line-height: 1.8;
+                                            color: #475569;
+                                        ">
+                                            We received a request to
+                                            reset your account password.
+                                            Please use the verification
+                                            code below to securely reset
+                                            your password.
+                                        </p>
+
+                                        <!-- OTP Section -->
+                                        <table width="100%"
+                                               cellpadding="0"
+                                               cellspacing="0"
+                                               role="presentation"
+                                               style="
+                                                   background: #f1f5f9;
+                                                   border: 1px dashed #94a3b8;
+                                                   border-radius: 12px;
+                                                   margin: 25px 0;
+                                               ">
+
+                                            <tr>
+                                                <td align="center"
+                                                    style="
+                                                        padding: 25px 4px;
+                                                    ">
+
+                                                    <p style="
+                                                        color: #64748b;
+                                                        font-size: 12px;
+                                                        font-weight: bold;
+                                                        letter-spacing: 1px;
+                                                        margin: 0 0 18px;
+                                                    ">
+                                                        YOUR VERIFICATION CODE
+                                                    </p>
+
+                                                    <table cellpadding="0"
+                                                           cellspacing="3"
+                                                           align="center"
+                                                           role="presentation">
+
+                                                        <tr>
+                                                            {otp_boxes}
+                                                        </tr>
+
+                                                    </table>
+
+                                                    <p style="
+                                                        font-size: 13px;
+                                                        color: #64748b;
+                                                        margin: 18px 0 0;
+                                                    ">
+                                                        Valid for
+                                                        <strong>
+                                                            {expiry_minutes}
+                                                            minutes
+                                                        </strong>
+                                                    </p>
+
+                                                </td>
+                                            </tr>
+
+                                        </table>
+
+                                        <!-- Security Notice -->
+                                        <table width="100%"
+                                               cellpadding="0"
+                                               cellspacing="0"
+                                               role="presentation"
+                                               style="
+                                                   background: #fffbeb;
+                                                   border-left: 4px solid #d97706;
+                                                   border-radius: 6px;
+                                               ">
+
+                                            <tr>
+                                                <td style="padding: 16px;">
+
+                                                    <strong style="
+                                                        color: #92400e;
+                                                        font-size: 14px;
+                                                    ">
+                                                        Security Notice
+                                                    </strong>
+
+                                                    <p style="
+                                                        color: #92400e;
+                                                        font-size: 13px;
+                                                        line-height: 1.7;
+                                                        margin-bottom: 0;
+                                                    ">
+                                                        Never share this
+                                                        verification code
+                                                        with anyone.
+                                                        If you did not request
+                                                        a password reset,
+                                                        please ignore this
+                                                        email.
+                                                    </p>
+
+                                                </td>
+                                            </tr>
+
+                                        </table>
+
+                                        <p style="
+                                            font-size: 14px;
+                                            line-height: 1.8;
+                                            margin-top: 28px;
+                                        ">
+                                            Best regards,<br>
+
+                                            <strong style="color: #173b67;">
+                                                School Management Team
+                                            </strong>
+                                        </p>
+
+                                    </td>
+                                </tr>
+
+                                <!-- Footer -->
+                                <tr>
+                                    <td align="center" style="
+                                        background-color: #f8fafc;
+                                        border-top: 1px solid #e2e8f0;
+                                        padding: 24px 15px;
+                                    ">
+
+                                        <p style="
+                                            color: #475569;
+                                            font-size: 12px;
+                                            margin: 0 0 10px;
+                                        ">
+                                            Powered by
+                                        </p>
+
+                                        <p style="
+                                            color: #173b67;
+                                            font-size: 14px;
+                                            font-weight: bold;
+                                            margin: 0 0 12px;
+                                        ">
+                                            Quivonex Solutions Pvt. Ltd.
+                                        </p>
+
+                                        <p style="
+                                            color: #64748b;
+                                            font-size: 11px;
+                                            line-height: 1.7;
+                                            margin: 0;
+                                        ">
+                                            This is an automated email.
+                                            Please do not reply.
+                                            <br>
+                                            &copy; {year}
+                                            All rights reserved.
+                                        </p>
+
+                                    </td>
+                                </tr>
+
+                            </table>
+
+                        </td>
+                    </tr>
+
+                </table>
+
+            </body>
+            </html>
+            """
+
+            # Plain text fallback
+            text_content = (
+                f'Hello, {user_name}\n\n'
+                f'Your password reset OTP is: {code}\n\n'
+                f'This OTP is valid for {expiry_minutes} minutes.\n\n'
+                'Never share this OTP with anyone.\n\n'
+                'If you did not request a password reset, '
+                'please ignore this email.\n\n'
+                'Best regards,\n'
+                'School Management Team\n'
+                'Quivonex Solutions Pvt. Ltd.'
+            )
+
+            # 11. Send professional email
+            try:
+
+                email_message = EmailMultiAlternatives(
+                    subject=(
+                        'Password Reset OTP | '
+                        'School Management System'
+                    ),
+                    body=text_content,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    to=[registered_email]
+                )
+
+                email_message.attach_alternative(
+                    html_content,
+                    'text/html'
+                )
+
+                sent_count = email_message.send(
+                    fail_silently=False
+                )
+
+                if sent_count != 1:
+                    raise RuntimeError(
+                        'Email sending failed.'
+                    )
+
+            except Exception:
+
+                otp_record.used_at = timezone.now()
+
+                otp_record.save(
+                    update_fields=['used_at']
+                )
+
+                logger.exception(
+                    'Password reset email failed for user ID %s',
+                    user.pk
+                )
+
+                return error(
+                    'Unable to send OTP. Please try again later.',
+                    'email_sending_failed',
+                    status.HTTP_503_SERVICE_UNAVAILABLE
+                )
+
+        # 12. Success response
+        return success(
+            'OTP sent successfully to your registered email.',
+            {
+                'otp_sent': True,
+                'expires_in_minutes': expiry_minutes
+            }
+        )
 
 
 class ResetPasswordAPIView(APIView):
+
     permission_classes = [AllowAny]
     authentication_classes = []
+
     throttle_classes = [SettingsScopedThrottle]
     throttle_scope = 'otp'
 
     def post(self, request):
-        otp, new_password = str(request.data.get('otp') or '').strip(), request.data.get('new_password') or ''
-        if not otp or not new_password or not (request.data.get('username') or request.data.get('email')):
-            return error('username or email, otp and new_password are required.')
+
+        from django.db import transaction
+
+        otp = str(
+            request.data.get('otp') or ''
+        ).strip()
+
+        new_password = request.data.get('new_password')
+
+        username = request.data.get('username')
+        email = request.data.get('email')
+
+        if (
+            not otp
+            or not isinstance(new_password, str)
+            or not new_password
+            or not (username or email)
+        ):
+
+            return error(
+                'Username or email, OTP and new password '
+                'are required.'
+            )
+
+        if len(otp) != 6 or not otp.isascii() or not otp.isdigit():
+
+            return error(
+                'Invalid or expired OTP.',
+                'invalid_otp'
+            )
+
         user = _find_user(request.data)
-        record = (PasswordResetOTP.objects.filter(user=user, used_at__isnull=True,
-                                                  expires_at__gt=timezone.now()).first() if user else None)
-        if record is None or record.attempts >= settings.OTP_MAX_ATTEMPTS:
-            return error('Invalid or expired code.', 'invalid_otp')
-        if not check_password(otp, record.code_hash):
-            record.attempts += 1
-            record.save(update_fields=['attempts'])
-            return error('Invalid or expired code.', 'invalid_otp')
-        try:
-            check_new_password(user, new_password)
-        except DjangoValidationError as exc:
-            return error('Validation failed.', {'new_password': exc.messages})
-        user.set_password(new_password)
-        user.failed_login_attempts, user.locked_until = 0, None
-        user.save(update_fields=['password', 'failed_login_attempts', 'locked_until', 'updated_at'])
-        record.used_at = timezone.now()
-        record.save(update_fields=['used_at'])
-        revoke_all_tokens(user)
-        return success('Password has been reset. Please log in with the new password.')
+
+        if not can_reset_password(user):
+
+            return error(
+                'Invalid or expired OTP.',
+                'invalid_otp'
+            )
+
+        with transaction.atomic():
+
+            user = User.objects.select_for_update().get(
+                pk=user.pk
+            )
+
+            if not can_reset_password(user):
+
+                return error(
+                    'Invalid or expired OTP.',
+                    'invalid_otp'
+                )
+
+            record = (
+                PasswordResetOTP.objects
+                .select_for_update()
+                .filter(
+                    user=user,
+                    used_at__isnull=True,
+                    expires_at__gt=timezone.now()
+                )
+                .first()
+            )
+
+            if (
+                record is None
+                or record.attempts >= settings.OTP_MAX_ATTEMPTS
+            ):
+
+                return error(
+                    'Invalid or expired OTP.',
+                    'invalid_otp'
+                )
+
+            registered_email = reset_email_for(user)
+
+            if (
+                not registered_email
+                or record.sent_to.casefold()
+                != registered_email.casefold()
+            ):
+
+                return error(
+                    'Invalid or expired OTP.',
+                    'invalid_otp'
+                )
+
+            if not check_password(otp, record.code_hash):
+
+                record.attempts += 1
+
+                record.save(
+                    update_fields=['attempts']
+                )
+
+                return error(
+                    'Invalid or expired OTP.',
+                    'invalid_otp'
+                )
+
+            # Validate new password
+            try:
+
+                check_new_password(
+                    user,
+                    new_password
+                )
+
+            except DjangoValidationError as exc:
+
+                return error(
+                    'Password validation failed.',
+                    {
+                        'new_password': exc.messages
+                    }
+                )
+
+            # Update password
+            user.set_password(new_password)
+
+            user.failed_login_attempts = 0
+            user.locked_until = None
+
+            user.save(
+                update_fields=[
+                    'password',
+                    'failed_login_attempts',
+                    'locked_until',
+                    'updated_at'
+                ]
+            )
+
+            # Mark all outstanding OTPs as used
+            PasswordResetOTP.objects.filter(
+                user=user,
+                used_at__isnull=True
+            ).update(
+                used_at=timezone.now()
+            )
+
+            # Revoke old JWT tokens
+            revoke_all_tokens(user)
+
+        return success(
+            'Password has been reset successfully. '
+            'Please login with your new password.'
+        )
 
 
 class AdminResetPasswordAPIView(APIView):

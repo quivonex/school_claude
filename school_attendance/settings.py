@@ -48,6 +48,10 @@ SECRET_KEY = env(
     'DJANGO_SECRET_KEY',
     'django-insecure-dev-only-change-me-)s5oqj(53=l8-rkq_q8!_4d*ct5xoyk9)5&nvgud',
 )
+GOOGLE_MAPS_API_KEY = os.environ.get(
+    "GOOGLE_MAPS_API_KEY",
+    ""
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env_bool('DJANGO_DEBUG', True)

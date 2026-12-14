@@ -181,48 +181,63 @@ class ClassroomUpdateAPIView(APIView):
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
-class AllClassroomRetrieveAPIView(APIView):
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+
+from accounts.models import User
+from .models import Classroom
+from .serializers import ClassroomSerializer
+
+
+class SchoolAdminClassroomListView(APIView):
+    permission_classes = [IsAuthenticated]
+
     def post(self, request):
-        try:
-            school_id = request.data.get('school_id')
+        user = request.user
 
-            # Validate school_id
-            if not school_id:
-                return Response({
-                    'msg': 'school_id is required.',
-                    'status': 'error',
-                    'data': []
-                }, status=status.HTTP_400_BAD_REQUEST)
-            if not str(school_id).isdigit():
-                return Response({
-                    'msg': 'Invalid school_id. Must be numeric.',
-                    'status': 'error',
-                    'data': []
-                }, status=status.HTTP_400_BAD_REQUEST)
+        # Allow school administrators and teachers to view classrooms.
+        allowed_roles = {
+            User.Role.ADMIN,
+            User.Role.TEACHER,
+        }
 
-            # If only school_id is provided, return all classrooms in that school
-            classrooms = Classroom.objects.filter(school_id=school_id)
-            if not classrooms.exists():
-                return Response({
-                    'msg': 'No classrooms found for the given school.',
-                    'status': 'success',
-                    'data': []
-                }, status=status.HTTP_200_OK)
-
-            serializer = ClassroomSerializer(classrooms, many=True, context={'request': request})
+        if user.role not in allowed_roles:
             return Response({
-                'msg': 'Classrooms retrieved successfully.',
-                'status': 'success',
-                'data': serializer.data
-            }, status=status.HTTP_200_OK)
-
-        except Exception as e:
-            return Response({
-                'msg': 'Internal server error occurred.',
+                'msg': 'Only school administrators and teachers can access this API.',
                 'status': 'error',
                 'data': []
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            }, status=status.HTTP_403_FORBIDDEN)
 
+        # Get the school from the authenticated user.
+        school_id = user.school_id
+
+        if not school_id:
+            return Response({
+                'msg': 'No school is assigned to this user.',
+                'status': 'error',
+                'data': []
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        # Return only classrooms belonging to the user's school.
+        classrooms = Classroom.objects.filter(
+            school_id=school_id
+        ).order_by('id')
+
+        serializer = ClassroomSerializer(
+            classrooms,
+            many=True,
+            context={'request': request}
+        )
+
+        return Response({
+            'msg': 'Classrooms retrieved successfully.',
+            'status': 'success',
+            'school_id': school_id,
+            'total_classrooms': len(serializer.data),
+            'data': serializer.data
+        }, status=status.HTTP_200_OK)
 
 
 class ClassroomFilterView(APIView): 

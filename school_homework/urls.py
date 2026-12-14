@@ -6,7 +6,7 @@ urlpatterns = [
     path('subject_retrieve/',views.RetrieveSubjectAPIView.as_view(), name='teacher_retrieve'),
     path('subject_update/',views.UpdateSubjectAPIView.as_view(), name='teacher_update'),
     path('subject_delete/',views.SoftDeleteSubjectAPIView.as_view(), name='teacher_delete'),
-    path('subject_retrieveAll/',views.RetrieveSubjectsBySchoolAPIView.as_view(), name='teacher_retrieveAll'),
+    path('subject_retrieveAll/',views.SchoolAdminSubjectListView.as_view(), name='teacher_retrieveAll'),
     path('subject_filter/',views.SubjectFilterView.as_view()),
 
     # 

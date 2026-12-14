@@ -29,28 +29,150 @@ from .models import AdminProfile, schoolDetails,Notice
 
 from rest_framework import serializers
 from .models import schoolDetails
-
+from state.models import LocationMaster
 class schoolDetailsSerializer(serializers.ModelSerializer):
-    school_logo_url = serializers.SerializerMethodField()
-    grant_certificate_url = serializers.SerializerMethodField()
+
+    location_id = serializers.PrimaryKeyRelatedField(
+        queryset=LocationMaster.objects.filter(
+            is_active=True,
+            flag=True
+        ),
+        source="location",
+        required=False,
+        allow_null=True
+    )
+
+    state_name = serializers.CharField(
+        source="state.state_name",
+        read_only=True,
+        allow_null=True
+    )
+
+    district_name = serializers.CharField(
+        source="district.district_name",
+        read_only=True,
+        allow_null=True
+    )
+
+    taluka_name = serializers.CharField(
+        source="taluka.taluka_name",
+        read_only=True,
+        allow_null=True
+    )
 
     class Meta:
-        model = schoolDetails
-        fields = '__all__'  # Includes all model fields
-        # These custom URL fields will be added automatically
+            model = schoolDetails
+            fields = "__all__"
 
-    def get_school_logo_url(self, obj):
-        request = self.context.get('request')
-        if obj.school_logo and hasattr(obj.school_logo, 'url') and request:
-            return request.build_absolute_uri(obj.school_logo.url)
-        return None
+            extra_kwargs = {
+                "location": {"read_only": True},
+                "state": {"read_only": True},
+                "district": {"read_only": True},
+                "taluka": {"read_only": True},
+                "country": {"read_only": True},
+                "locality": {"read_only": True},
+            }
 
-    def get_grant_certificate_url(self, obj):
-        request = self.context.get('request')
-        if obj.grant_certificate and hasattr(obj.grant_certificate, 'url') and request:
-            return request.build_absolute_uri(obj.grant_certificate.url)
-        return None
+    def validate(self, attrs):
 
+        instance = self.instance
+
+        # Get selected location
+        location = attrs.get(
+            "location",
+            instance.location if instance else None
+        )
+
+        # Get pincode
+        pin_code = attrs.get(
+            "pin_code",
+            instance.pin_code if instance else None
+        )
+
+        # Check if pincode has changed
+        pincode_changed = (
+            instance is not None
+            and pin_code != instance.pin_code
+        )
+
+        # Require new location when pincode changes
+        if pincode_changed and "location" not in attrs:
+            raise serializers.ValidationError({
+                "location_id": "Select a locality for the new pincode."
+            })
+
+        # Locality required during school creation
+        if not location and (
+            instance is None
+            or pincode_changed
+            or "location" in attrs
+        ):
+            raise serializers.ValidationError({
+                "location_id": "Please select a locality."
+            })
+
+        if location:
+
+            # Check active location
+            if not location.is_active or not location.flag:
+                raise serializers.ValidationError({
+                    "location_id": "Selected location is inactive."
+                })
+
+            # Validate pincode and locality mapping
+            if str(location.pincode) != str(pin_code):
+                raise serializers.ValidationError({
+                    "location_id": (
+                        "Selected locality does not belong "
+                        "to the entered pincode."
+                    )
+                })
+
+            # Automatically map location fields
+            attrs["country"] = location.country
+            attrs["state"] = location.state
+            attrs["district"] = location.district
+            attrs["taluka"] = location.taluka
+
+            attrs["locality"] = (
+                location.locality or location.office_name
+            )
+
+            # Check whether selected location has changed
+            location_changed = (
+                instance is None
+                or instance.location_id != location.id
+            )
+
+            # Set default coordinates only for a new location
+            # Preserve manually entered school coordinates
+            if location_changed:
+
+                if "latitude" not in attrs:
+                    attrs["latitude"] = location.latitude
+
+                if "longitude" not in attrs:
+                    attrs["longitude"] = location.longitude
+
+        # Latitude validation
+        latitude = attrs.get("latitude")
+
+        if latitude is not None:
+            if not -90 <= latitude <= 90:
+                raise serializers.ValidationError({
+                    "latitude": "Latitude must be between -90 and 90."
+                })
+
+        # Longitude validation
+        longitude = attrs.get("longitude")
+
+        if longitude is not None:
+            if not -180 <= longitude <= 180:
+                raise serializers.ValidationError({
+                    "longitude": "Longitude must be between -180 and 180."
+                })
+
+        return attrs
 
 class AdminProfileSerializer(serializers.ModelSerializer):
     """

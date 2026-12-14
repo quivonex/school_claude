@@ -49,8 +49,7 @@ class TeacherReportingRequest(models.Model):
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, null=True, blank=True,)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Pending')
     requested_at = models.DateTimeField(auto_now_add=True)
-    reviewed_by = models.ForeignKey(SuperAdmin, on_delete=models.SET_NULL, null=True, blank=True,
-                                    related_name='reviewed_reporting_requests')
+    reviewed_by = models.ForeignKey(SuperAdmin, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_reporting_requests')
     reviewed_at = models.DateTimeField(null=True, blank=True)
     remarks = models.TextField(blank=True, null=True)
 
@@ -90,7 +89,7 @@ class school_Notice(models.Model):
 
 class Cast(models.Model):
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, related_name='school_cast')
-    name = models.CharField(max_length=100)  # e.g., Hindu, Muslim, Christian
+    name = models.CharField(max_length=100, unique=True)  # e.g., Hindu, Muslim, Christian
     created_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now_add=True)
@@ -102,7 +101,7 @@ class Cast(models.Model):
 
 class Religion(models.Model):
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, related_name='school_religion')
-    name = models.CharField(max_length=100)  # e.g., Hindu, Muslim, Christian
+    name = models.CharField(max_length=100, unique=True)  # e.g., Hindu, Muslim, Christian
     created_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now_add=True)
@@ -115,7 +114,7 @@ class Religion(models.Model):
 
 class Category(models.Model):
     school = models.ForeignKey(schoolDetails, on_delete=models.CASCADE, related_name='school_category')
-    name = models.CharField(max_length=100)  # e.g., Hindu, Muslim, Christian
+    name = models.CharField(max_length=100, unique=True)  # e.g., Hindu, Muslim, Christian
     created_at = models.DateTimeField(auto_now_add=True)
     is_active = models.BooleanField(default=True)
     updated_at = models.DateTimeField(auto_now_add=True)

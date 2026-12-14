@@ -4,7 +4,8 @@ from django.forms import ValidationError
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-
+from rest_framework.permissions import IsAuthenticated
+from accounts.models import User
 from school_profile.filters import apply_filters
 from school_profile.serializers import schoolDetailsSerializer
 from .models import SubjectMaster
@@ -53,22 +54,48 @@ class UpdateSubjectAPIView(APIView):
 
 
 
-class RetrieveSubjectsBySchoolAPIView(APIView):
-    def post(self, request, *args, **kwargs):
-        school_id = request.data.get("school_id")  # Get school ID from request data
+class SchoolAdminSubjectListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+
+        # Allow only school administrators
+        if user.role != User.Role.ADMIN and user.role != User.Role.TEACHER and user.role != User.Role.STUDENT:
+            return Response({
+                "message": "Only school administrators and teachers can access this API.",
+                "status": "error",
+                "data": []
+            }, status=status.HTTP_403_FORBIDDEN)
+
+        # Get school ID from the authenticated user
+        school_id = user.school_id
 
         if not school_id:
-            return Response({"error": "school_id is required"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({
+                "message": "No school is assigned to this administrator.",
+                "status": "error",
+                "data": []
+            }, status=status.HTTP_400_BAD_REQUEST)
 
-        subjects = SubjectMaster.objects.filter(school_id=school_id)
+        # Retrieve subjects belonging to the administrator's school
+        subjects = SubjectMaster.objects.filter(
+            school_id=school_id
+        ).order_by("id")
 
-        if subjects.exists():
-            serializer = SubjectMasterSerializer(subjects, many=True)
-            return Response({"message": "Subjects retrieved successfully", "data": serializer.data}, status=status.HTTP_200_OK)
-        
-        return Response({"error": "No subjects found for this school"}, status=status.HTTP_404_NOT_FOUND)
+        serializer = SubjectMasterSerializer(
+            subjects,
+            many=True,
+            context={"request": request}
+        )
 
-
+        return Response({
+            "message": "Subjects retrieved successfully.",
+            "status": "success",
+            "school_id": school_id,
+            "total_subjects": len(serializer.data),
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)
 
 class SoftDeleteSubjectAPIView(APIView):
     def post(self, request, *args, **kwargs):
@@ -697,56 +724,72 @@ class RetrieveHomeworkByTeacherView(APIView):
         }, status=status.HTTP_200_OK)
 
 
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
+
 from .models import homeworkDetails
 from .serializers import HomeworkDetailsSerializer
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+from rest_framework import status
+from student_profile.models import StudentProfile
+
+
 
 class RetrieveHomeworkByClassroomView(APIView):
-    """API to retrieve homework records based on standard and division"""
+    """Retrieve homework for the logged-in student's classroom."""
+
+    permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        standard = request.data.get("standard")  # Get standard from request
-        school_id = request.data.get("school")  # Get standard from request
-        division = request.data.get("division")  # Get division from request
-      
-        if not standard or not division:
+
+        # Get logged-in user
+        user = request.user
+
+        # Get student profile
+        try:
+            student = StudentProfile.objects.get(user=user)
+
+        except StudentProfile.DoesNotExist:
             return Response({
-                "msg": "Both standard and division are required.",
+                "msg": "Student profile not found.",
+                "status": "error",
+                "data": []
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        # Get student's assigned classroom
+        classroom_id = student.classroom_id
+        school_id = student.school_id
+
+        if not classroom_id:
+            return Response({
+                "msg": "No classroom assigned to this student.",
                 "status": "error",
                 "data": []
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        # Fetch classroom based on standard and division
-        try:
-            classroom = Classroom.objects.get(standard=standard, division=division,school_id=school_id)
-        except Classroom.DoesNotExist:
-            return Response({
-                "msg": "Classroom with the given standard and division not found.",
-                "status": "error",
-                "data": []
-            }, status=status.HTTP_404_NOT_FOUND)
-
-        # Fetch homework based on the classroom_id
-        homeworks = homeworkDetails.objects.filter(classroom_id=classroom.id,school_id=school_id)
+        # Retrieve homework for student's classroom only
+        homeworks = homeworkDetails.objects.filter(
+            classroom_id=classroom_id,
+            school_id=school_id
+        ).order_by("-id")
 
         if not homeworks.exists():
             return Response({
-                "msg": "No homework records found for this classroom.",
+                "msg": "No homework records found for your classroom.",
                 "status": "error",
                 "data": []
             }, status=status.HTTP_404_NOT_FOUND)
 
-        # Serialize the homework records
-        serializer = HomeworkDetailsSerializer(homeworks, many=True)
+        serializer = HomeworkDetailsSerializer(
+            homeworks,
+            many=True
+        )
 
         return Response({
             "msg": "Homework records retrieved successfully!",
             "status": "success",
             "data": serializer.data
         }, status=status.HTTP_200_OK)
-
 
 
 class SchoolhomeworkFilterView(APIView): 
