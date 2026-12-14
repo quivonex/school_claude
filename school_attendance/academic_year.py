@@ -106,3 +106,36 @@ def get_classroom(school, standard, division, academic_year=None):
 
 def same_year(label_a, label_b):
     return bool(year_variants(label_a) & year_variants(label_b))
+
+
+def students_for_class(school, standard, division, academic_year=None, *, active_only=True):
+    """Current class roster, or an explicitly requested historical year.
+    Enrollment snapshots take precedence over the current classroom in that year.
+    Never use empty legacy StudentProfile.standard/division as the primary mapping.
+    """
+    from django.db.models import Q
+    from student_profile.models import StudentProfile, StudentEnrollment
+
+    if not school or not standard or not division:
+        return StudentProfile.objects.none()
+    school_id = getattr(school, 'pk', school)
+    year = academic_year or current_year_label(school_id)
+    room = find_classroom(school_id, standard, division, year)
+    if room is None:
+        return StudentProfile.objects.none()
+    current = StudentProfile.objects.filter(school_id=school_id, classroom=room)
+    if active_only:
+        return current.filter(is_active=True).select_related('classroom')
+    snapshots = StudentEnrollment.objects.filter(school_id=school_id, academic_year__in=year_variants(room.academic_year), is_active=True)
+    members = snapshots.filter(Q(classroom=room) | Q(classroom__isnull=True, standard__iexact=standard, division__iexact=division))
+    return StudentProfile.objects.filter(school_id=school_id).filter(
+        Q(pk__in=members.values('student_id')) |
+        (Q(classroom=room) & ~Q(pk__in=snapshots.values('student_id')))
+    ).select_related('classroom').distinct()
+
+
+def current_class_values(student):
+    room = student.classroom
+    if room and room.school_id == student.school_id:
+        return room.standard, room.division
+    return student.standard, student.division

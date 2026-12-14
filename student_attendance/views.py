@@ -1,3 +1,4 @@
+from school_attendance.academic_year import students_for_class, current_class_values
 from school_attendance.utils import debug_log, safe_error, today_ist  # batch 5
 import io
 from school_attendance.storage import read_file_bytes
@@ -307,9 +308,8 @@ class LiveGroupPhotoAttendanceView(viewsets.ViewSet):
                         attendance.in_time = time_string
                         attendance.day = day_name
                         attendance.student_name = f"{student.first_name} {student.last_name}"
-                        attendance.class_name = f"{student.standard} {student.division}"
-                        attendance.standard = student.standard
-                        attendance.division = student.division
+                        attendance.standard, attendance.division = current_class_values(student)
+                        attendance.class_name = f"{attendance.standard} {attendance.division}"
                         attendance.roll_number = student.roll_number
                         attendance.school = student.school
                         attendance.save()
@@ -716,7 +716,10 @@ class StudentAttendanceRetrievebystdView(APIView):
         except ValueError:
             return Response({"msg": "Invalid date format", "status": "error"}, status=status.HTTP_400_BAD_REQUEST)
 
-        students = StudentProfile.objects.filter(standard=standard, division=division, is_active=True)
+        school_id = data.get('school') or data.get('school_id') or getattr(request.user, 'school_id', None)
+        if not school_id:
+            return Response({'msg': 'School ID is required.', 'status': 'error'}, status=400)
+        students = students_for_class(school_id, standard, division, data.get('academic_year'), active_only=False)
 
         if not students.exists():
             return Response({"msg": "No students found", "status": "success", "data": []}, status=status.HTTP_200_OK)
@@ -895,9 +898,7 @@ class AttendanceSummaryAPIView(APIView):
                 "status": "error"
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        all_students = StudentProfile.objects.filter(
-            school_id=school_id, standard=standard, division=division
-        )
+        all_students = students_for_class(school_id, standard, division, request.data.get('academic_year'), active_only=False)
 
         if not all_students.exists():
             return Response({
@@ -907,8 +908,7 @@ class AttendanceSummaryAPIView(APIView):
 
         present_attendance = StudentAttendance.objects.filter(
             school_id=school_id,
-            standard=standard,
-            division=division,
+            student_id__in=all_students.values('id'),
             date=query_date
         ).select_related('student')
 

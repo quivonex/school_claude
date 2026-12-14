@@ -1,3 +1,4 @@
+from school_attendance.academic_year import current_class_values
 from school_attendance.utils import debug_log, safe_error  # batch 5
 from school_attendance.academic_year import current_year_label, year_variants
 from accounts.utils import audit_kwargs
@@ -666,8 +667,8 @@ class StudentLoginView(APIView):
                 "student_name": student_name,
                 "role": "Student",
                 "status": "success",
-                "standard": student.standard,
-                "division": student.division,
+                "standard": current_class_values(student)[0],
+                "division": current_class_values(student)[1],
                 "roll_number": student.roll_number,
                 "username": user.username,
                 "student_flag": student.flag,

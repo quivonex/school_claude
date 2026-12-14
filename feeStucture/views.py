@@ -1,3 +1,5 @@
+from school_attendance.academic_year import students_for_class, current_class_values
+from marksheet.models import AcademicYear
 from school_attendance.utils import debug_log, safe_error  # batch 5
 from django.shortcuts import render
 from django.db import transaction
@@ -63,7 +65,7 @@ class FeeRecordCreateAPIView(APIView):
             payment.save()
             record.refresh_from_db()
         response_data = FeeRecordDetailSerializer(record).data
-        response_data['class'] = structure.standard or student.standard
+        response_data['class'] = structure.standard or current_class_values(student)[0]
         response_data['total_amount'] = total
         return Response(response_data, status=status.HTTP_201_CREATED)
 
@@ -122,14 +124,19 @@ class FeeRecordHistoryAPIView(APIView):
 
         try:
             feedata = []
-            students = StudentProfile.objects.filter(standard=standard,division=division,school_id=school_id)
+            year = AcademicYear.objects.filter(pk=Year_id, school_id=school_id).first()
+            if not year:
+                return Response({'error': 'Invalid academic year for this school.'}, status=400)
+            students = students_for_class(school_id, standard, division, year.year_range, active_only=False)
 
             for student in students:
                 student_data = {}
                 student_data['student'] = StudentProfileSerializer(student).data
+                student_data['student']['standard'] = standard
+                student_data['student']['division'] = division
 
                 # Get all fee records for the student (could be none)
-                fee_records = FeeRecordDetail.objects.filter(student=student,Year_id=Year_id)
+                fee_records = FeeRecordDetail.objects.filter(student=student, Year_id=Year_id, school_id=school_id)
                 fee_serializer = FeeRecordDetailSerializer(fee_records, many=True)
 
                 student_data['fee_records'] = fee_serializer.data  # Will be empty if no records

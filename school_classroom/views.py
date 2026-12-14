@@ -1,3 +1,4 @@
+from school_attendance.academic_year import students_for_class
 from school_attendance.utils import debug_log, safe_error  # batch 5
 from accounts.utils import audit_kwargs
 from school_attendance.academic_year import year_variants  # batch 8
@@ -394,11 +395,7 @@ class RollNumbersAPIView(APIView):
 
         try:
             # Fetch roll numbers for the given school, standard, and division
-            students = StudentProfile.objects.filter(
-                school_id=school_id, 
-                standard=standard, 
-                division=division
-            ).values_list('roll_number', flat=True)
+            students = students_for_class(school_id, standard, division, request.data.get('academic_year')).values_list('roll_number', flat=True)
 
             # Case: No students found
             if not students.exists():

@@ -1,3 +1,4 @@
+from school_attendance.academic_year import find_classroom
 from school_attendance.utils import debug_log, safe_error  # batch 5
 from school_attendance.academic_year import get_classroom
 from django.forms import ValidationError
@@ -1082,10 +1083,11 @@ class ListTimetableEntriesView(APIView):
             )
 
         try:
-            queryset = TimetableEntry.objects.filter(
-                classroom__standard=standard,
-                classroom__division=division
-            )
+            school_id = request.data.get('school') or request.data.get('school_id') or getattr(request.user, 'school_id', None)
+            if not school_id:
+                return Response({'error': 'School ID is required.'}, status=400)
+            room = find_classroom(school_id, standard, division, request.data.get('academic_year'))
+            queryset = TimetableEntry.objects.filter(classroom=room) if room else TimetableEntry.objects.none()
 
             if not queryset.exists():
                 return Response(
@@ -1118,10 +1120,11 @@ class ListTimetableEntriesViewApp(APIView):
             )
 
         try:
-            queryset = TimetableEntry.objects.filter(
-                classroom__standard=standard,
-                classroom__division=division
-            )
+            school_id = request.data.get('school') or request.data.get('school_id') or getattr(request.user, 'school_id', None)
+            if not school_id:
+                return Response({'error': 'School ID is required.'}, status=400)
+            room = find_classroom(school_id, standard, division, request.data.get('academic_year'))
+            queryset = TimetableEntry.objects.filter(classroom=room) if room else TimetableEntry.objects.none()
 
             if not queryset.exists():
                 return Response(

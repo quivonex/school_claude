@@ -1,3 +1,4 @@
+from school_attendance.academic_year import current_class_values
 from school_attendance.utils import debug_log, safe_error  # batch 5
 from school_attendance.academic_year import find_classroom, get_classroom
 from accounts.utils import is_admin, own_profile_id
@@ -377,7 +378,7 @@ class student_leave_appCreateView(APIView):
 
             # Validate if student exists
             try:
-                student = StudentProfile.objects.get(id=student_id)
+                student = StudentProfile.objects.get(id=student_id, school_id=school_id)
             
                 # print("student",student)
             except StudentProfile.DoesNotExist:
@@ -387,8 +388,7 @@ class student_leave_appCreateView(APIView):
                 )
 
             # Fetch standard and division from StudentProfile
-            student_standard = student.standard
-            student_division = student.division
+            student_standard, student_division = current_class_values(student)
 
             # Debugging logs (remove in production)
             debug_log(f"Student Standard: {student_standard}, Division: {student_division}")
@@ -524,7 +524,7 @@ class student_leave_appRetrieveView(APIView):
 #                 )
 
 #             # ✅ Step 3: Get Students from This Teacher’s Class
-#             students = StudentProfile.objects.filter(standard=classroom.standard, division=classroom.division)
+#             students = StudentProfile.objects.filter(classroom_id=classroom.pk, school_id=classroom.school_id, is_active=True)
 #             if not students.exists():
 #                 return Response(
 #                     {'msg': 'No students found in the assigned class.', 'status': 'error'},

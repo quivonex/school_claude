@@ -26,6 +26,11 @@ class StudentAccountMixin(AccountProfileSerializerMixin):
         school, classroom = current('school'), current('classroom')
         others = StudentProfile.all_objects.exclude(pk=instance.pk) if instance is not None else StudentProfile.all_objects
         errors = {}
+        if classroom is not None and school is not None:
+            if classroom.school_id != school.pk:
+                errors['classroom'] = ['Classroom must belong to the selected school.']
+            else:
+                attrs.update(standard=classroom.standard, division=classroom.division, academic_year=classroom.academic_year)
         for field, label in (('aadhar_card_number', 'Aadhaar number'), ('register_no', 'register number')):
             value = (current(field) or '').strip() if isinstance(current(field), str) else current(field)
             if field in attrs and value and school is not None and others.filter(school=school, **{field: value}).exists():

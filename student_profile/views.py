@@ -1,3 +1,4 @@
+from school_attendance.academic_year import students_for_class, current_class_values
 from school_attendance.utils import debug_log, safe_error, today_ist  # batch 5
 from school_attendance.academic_year import find_classroom, get_classroom
 from accounts.utils import audit_kwargs
@@ -205,8 +206,8 @@ class StudentProfileRetrieveView(APIView):
         response_data = {
             "id": student.id,
             "full_name": student_full_name,
-            "standard": student.standard,
-            "division": student.division,
+            "standard": current_class_values(student)[0],
+            "division": current_class_values(student)[1],
             "class_teacher_name": class_teacher_name,
             "student_photo": student_photo_url,  # ✅ Now it correctly uses `student_photo`
             **serializer.data  
@@ -244,9 +245,10 @@ class StudentProfileRetrieve(APIView):
         # ✅ Retrieve student based on standard, division, roll number, and school_id
         student = get_object_or_404(
             StudentProfile, 
-            standard=standard, 
-            division=division, 
-            id=id, 
+            classroom__standard=standard,
+            classroom__division=division,
+            classroom__school_id=school_id,
+            id=id,
             school_id=school_id
         )
 
@@ -281,8 +283,8 @@ class StudentProfileRetrieve(APIView):
         response_data = {
             "id": student.id,
             "full_name": student_full_name,
-            "standard": student.standard,
-            "division": student.division,
+            "standard": current_class_values(student)[0],
+            "division": current_class_values(student)[1],
             "roll_number": student.roll_number,
             "class_teacher_name": class_teacher_name,
             "student_photo": student_photo_url,  
@@ -1186,9 +1188,7 @@ class StudentByStandardDivisionAPIView(APIView):
                 "error": "Both 'standard' and 'division' fields are required."
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        students = StudentProfile.objects.filter(
-            standard=standard, division=division,school_id=school_id, is_active=True
-        )
+        students = students_for_class(school_id, standard, division, request.data.get('academic_year'))
 
         serializer = StudentProfileSerializer(students, many=True)
         return Response({
@@ -1530,7 +1530,7 @@ class AssignRollNumberView(APIView):
         school_id = request.data.get('school_id')
 
         
-        if not standard and division:
+        if not standard or not division or not school_id:
             return Response({"error": "division and standard ID are required."}, status=status.HTTP_400_BAD_REQUEST)
 
         # Gender priority: Female -> Male -> Other
@@ -1552,12 +1552,7 @@ class AssignRollNumberView(APIView):
         )
 
         # Fetch students of the given classroom, active ones
-        students = StudentProfile.objects.filter(
-            standard=standard,
-            division=division,
-            school_id=school_id,
-            is_active=True
-        ).annotate(
+        students = students_for_class(school_id, standard, division, request.data.get('academic_year')).annotate(
             gender_priority=gender_priority,
             caste_priority=caste_priority
         ).order_by(
@@ -1611,7 +1606,7 @@ def assign_roll_numbers(request):
     standard=request.data.get('standard')
     school_id = request.data.get('school_id')
 
-    if not standard or division:
+    if not standard or not division or not school_id:
             return Response({"error": "division and standard ID are required."}, status=status.HTTP_400_BAD_REQUEST)
 
 
@@ -1633,12 +1628,7 @@ def assign_roll_numbers(request):
         output_field=IntegerField()
     )
 
-    students = StudentProfile.objects.filter(
-        standard=standard,
-        division=division,
-        school_id=school_id,
-        is_active=True
-    ).annotate(
+    students = students_for_class(school_id, standard, division, request.data.get('academic_year')).annotate(
         gender_priority=gender_priority,
         caste_priority=caste_priority
     ).order_by(
