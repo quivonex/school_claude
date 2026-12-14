@@ -1,5 +1,8 @@
 from school_attendance.utils import debug_log, safe_error  # batch 5
 from django.shortcuts import render
+from django.db import transaction
+from decimal import Decimal
+from rest_framework.exceptions import ValidationError
 
 # Create your views here.
 
@@ -25,55 +28,44 @@ from .serializers import FeeRecordDetailSerializer
 
 
 class FeeRecordCreateAPIView(APIView):
+    @transaction.atomic
     def post(self, request, format=None):
-        school_id = request.data.get("school")
-        if not school_id:
-            return Response({"error": "School ID is required"}, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            school_instance = schoolDetails.objects.get(id=school_id)
-        except schoolDetails.DoesNotExist:
-            return Response({"error": "Invalid School ID"}, status=status.HTTP_404_NOT_FOUND)
-
-        student_id = request.data.get('student')
-        fee_structure_id = request.data.get('fee_structure')
-
-        if not student_id or not fee_structure_id:
-            return Response({"error": "student and fee_structure are required."}, status=status.HTTP_400_BAD_REQUEST)
-
-        existing_records = FeeRecordDetail.objects.filter(student_id=student_id, fee_structure_id=fee_structure_id)
-        total_paid = sum(record.paying_amount or 0 for record in existing_records)
-
-        try:
-            fee_structure = FeeStructure.objects.get(id=fee_structure_id)
-        except FeeStructure.DoesNotExist:
-            return Response({"error": "Fee structure not found."}, status=status.HTTP_404_NOT_FOUND)
-
-        total_fee = fee_structure.Total_amount or 0
-
-        if total_paid >= total_fee:
-            return Response({"message": "Full fee already paid for this student. Cannot create another fee record."}, status=status.HTTP_400_BAD_REQUEST)
-
         serializer = FeeRecordDetailSerializer(data=request.data)
-        if serializer.is_valid():
-            fee_record = serializer.save()
-            paid_now = fee_record.paying_amount or 0
-            fee_record.pending_fee = total_fee - (total_paid + paid_now)
-
-            if fee_record.pending_fee <= 0:
-                fee_record.pending_fee = 0
-                fee_record.status = 'complete'
-                fee_record.is_paid = True
-
-            fee_record.save()
-
-            response_data = FeeRecordDetailSerializer(fee_record).data
-            # Batch 4: the class this fee record was for (not the student's current class)
-            response_data['class'] = (fee_record.fee_structure.standard if fee_record.fee_structure_id else None) or fee_record.student.standard
-            response_data['total_amount'] = total_fee
-
-            return Response(response_data, status=status.HTTP_201_CREATED)
-
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        school = data.get('school')
+        student = data['student']
+        if school is None or student.school_id != school.pk:
+            raise ValidationError({'school': 'Student must belong to the selected school.'})
+        schoolDetails.objects.select_for_update().get(pk=school.pk)
+        structure = get_object_or_404(FeeStructure.objects.select_for_update(), pk=data['fee_structure'].pk, school=school)
+        year = data.get('Year')
+        if not year or year.pk != structure.year_id or year.school_id != school.pk:
+            raise ValidationError({'Year': 'Academic year must match the fee structure and school.'})
+        if FeeRecordDetail.all_objects.filter(student=student, fee_structure=structure).exists():
+            return Response({'message': 'Fee already assigned to this student.'}, status=status.HTTP_409_CONFLICT)
+        total = structure.Total_amount or Decimal('0.00')
+        paid = data.get('paying_amount') or Decimal('0.00')
+        if total < 0 or paid < 0 or paid > total:
+            raise ValidationError({'paying_amount': 'Invalid initial payment amount.'})
+        # Preserve legacy initial-payment clients, but record the payment as an installment too.
+        if paid and (not data.get('paid_on') or not data.get('paid_via')):
+            raise ValidationError({'paid_on': 'Initial payment requires payment date and method.'})
+        record = serializer.save(paying_amount=Decimal('0.00'), pending_fee=total, is_paid=total == 0,
+                                 status='complete' if total == 0 else 'incomplete')
+        if paid:
+            payment = FeeInstallmentSerializer(data={
+                'school': school.pk, 'fee_record': record.pk, 'amount_paid': paid,
+                'paid_on': data['paid_on'], 'paid_via': data['paid_via'],
+                'transaction_id': data.get('transaction_id'), 'remark': data.get('remark'),
+            })
+            payment.is_valid(raise_exception=True)
+            payment.save()
+            record.refresh_from_db()
+        response_data = FeeRecordDetailSerializer(record).data
+        response_data['class'] = structure.standard or student.standard
+        response_data['total_amount'] = total
+        return Response(response_data, status=status.HTTP_201_CREATED)
 
 
 # class FeeRecordHistoryAPIView(APIView):
@@ -235,7 +227,7 @@ class FeeRecordDetailRetrieveByIdView(APIView):
 
         # Retrieve FeeRecordDetail
         try:
-            fee_record = FeeRecordDetail.objects.get(id=record_id)
+            fee_record = FeeRecordDetail.objects.get(id=record_id, school_id=school_id)
         except FeeRecordDetail.DoesNotExist:
             return Response({"error": "FeeRecordDetail not found"}, status=status.HTTP_404_NOT_FOUND)
 
@@ -274,7 +266,7 @@ class FeeRecordRetrieveByStudentAPIView(APIView):
         if not student_id:
             return Response({"error": "student ID is required."}, status=status.HTTP_400_BAD_REQUEST)
 
-        fee_records = FeeRecordDetail.objects.filter(student_id=student_id)
+        fee_records = FeeRecordDetail.objects.filter(student_id=student_id, school_id=school_id)
 
         if not fee_records.exists():
             return Response({"message": "No fee records found for this student."}, status=status.HTTP_404_NOT_FOUND)
@@ -299,11 +291,11 @@ class FeeRecordRetrieveByStudentAPIView(APIView):
 #             return Response({'message': 'Student ID is required.', 'status': False}, status=status.HTTP_400_BAD_REQUEST)
 
 #         try:
-#             student = StudentProfile.objects.get(id=student_id)
+#             student = StudentProfile.objects.get(id=student_id, school_id=school_id)
 #         except StudentProfile.DoesNotExist:
 #             return Response({'message': 'Student not found.', 'status': False}, status=status.HTTP_404_NOT_FOUND)
 
-#         fee_records = FeeRecordDetail.objects.filter(student=student)
+#         fee_records = FeeRecordDetail.objects.filter(student=student, school_id=school_id)
 #         if not fee_records.exists():
 #             return Response({'message': 'No fee records found for the student.', 'status': False}, status=status.HTTP_404_NOT_FOUND)
 
@@ -370,12 +362,9 @@ class FeeRecordPDFAPIView(APIView):
         }
         html_string = template.render(context)
 
-        with tempfile.NamedTemporaryFile(suffix=".pdf") as output:
-            HTML(string=html_string).write_pdf(output.name)
-            output.seek(0)
-            response = HttpResponse(output.read(), content_type='application/pdf')
-            response['Content-Disposition'] = f'attachment; filename="fee_record_{student.full_name}.pdf"'
-            return response
+        response = HttpResponse(HTML(string=html_string).write_pdf(), content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="fee_record_{student.pk}.pdf"'
+        return response
 
 # ////////////////////////////////////////////////////////////////////////////////////////
 
@@ -434,7 +423,7 @@ class FeeStructureUpdateView(APIView):
         #     )
 
         try:
-            fee_structure = FeeStructure.objects.get(id=id)
+            fee_structure = FeeStructure.objects.get(id=id, school_id=school_id)
         except FeeStructure.DoesNotExist:
             return Response(
                 {"error": "Fee structure not found for the given classroom and year."},
@@ -475,7 +464,7 @@ class FeeStructureRetrieveByIdView(APIView):
             return Response({"error": "Invalid School ID"}, status=status.HTTP_404_NOT_FOUND)
 
         try:
-            fee_structure = FeeStructure.objects.get(id=fee_id)
+            fee_structure = FeeStructure.objects.get(id=fee_id, school_id=school_id)
         except FeeStructure.DoesNotExist:
             return Response({"error": "FeeStructure not found"}, status=status.HTTP_404_NOT_FOUND)
 
@@ -594,9 +583,11 @@ class UpdateFeeInstallmentView(APIView):
         if not transaction_id:
             return Response({'error': 'transaction_id is required'}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            installment = FeeInstallment.objects.get(transaction_id=transaction_id)
+            installment = FeeInstallment.objects.get(transaction_id__iexact=transaction_id.strip(), **({'school_id': request.data['school']} if request.data.get('school') else {}))
         except FeeInstallment.DoesNotExist:
             return Response({'error': 'Installment not found'}, status=status.HTTP_404_NOT_FOUND)
+        except FeeInstallment.MultipleObjectsReturned:
+            return Response({'error': 'Duplicate transaction ID. Reconcile existing payments or specify the school.'}, status=status.HTTP_409_CONFLICT)
 
         serializer = FeeInstallmentSerializer(installment, data=request.data, partial=True)
         if serializer.is_valid():
@@ -611,11 +602,13 @@ class RetrieveFeeInstallmentView(APIView):
         if not transaction_id:
             return Response({'error': 'transaction_id is required'}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            installment = FeeInstallment.objects.get(transaction_id=transaction_id)
+            installment = FeeInstallment.objects.get(transaction_id__iexact=transaction_id.strip(), **({'school_id': request.data['school']} if request.data.get('school') else {}))
             serializer = FeeInstallmentSerializer(installment)
             return Response({'data': serializer.data}, status=status.HTTP_200_OK)
         except FeeInstallment.DoesNotExist:
             return Response({'error': 'Installment not found'}, status=status.HTTP_404_NOT_FOUND)
+        except FeeInstallment.MultipleObjectsReturned:
+            return Response({'error': 'Duplicate transaction ID. Reconcile existing payments or specify the school.'}, status=status.HTTP_409_CONFLICT)
 
 # Retrieve all installments by school_code
 class RetrieveAllInstallmentsBySchoolCodeView(APIView):

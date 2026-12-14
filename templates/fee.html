@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Student fee record</title>
+<style>@page{size:A4;margin:18mm}body{font-family:sans-serif;font-size:11px;color:#172033}h1{font-size:22px;margin:0 0 8px}p{margin:5px 0}table{border-collapse:collapse;width:100%;margin:14px 0}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#eef2f7}td.money{text-align:right}thead{display:table-header-group}tr{break-inside:avoid}.note{color:#475569}</style></head><body>
+<h1>Student fee record</h1><p>School: {{ student.school.school_name }}</p>
+<p>Student: {{ student.first_name }} {{ student.middle_name|default_if_none:"" }} {{ student.last_name }} (ID: {{ student.pk }})</p>
+<table><thead><tr><th>Year</th><th>Standard</th><th>Total (INR)</th><th>Paid (INR)</th><th>Pending (INR)</th><th>Status</th></tr></thead><tbody>
+{% for record in records %}<tr><td>{{ record.Year.year_range|default:"-" }}</td><td>{{ record.fee_structure.standard|default:"-" }}</td><td class="money">{{ record.fee_structure.Total_amount|default_if_none:"0.00" }}</td><td class="money">{{ record.paying_amount|default_if_none:"0.00" }}</td><td class="money">{{ record.pending_fee }}</td><td>{{ record.get_status_display }}</td></tr>{% endfor %}
+</tbody></table><p class="note">Amounts reflect stored fee records. This is a statement, not a payment receipt.</p></body></html>
