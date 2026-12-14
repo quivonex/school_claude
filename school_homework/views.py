@@ -492,10 +492,10 @@ class SubjectFilterView(APIView):
                 raise ValidationError("Filters must be a dictionary.")
 
             # Apply dynamic filters
-            queryset = apply_filters(schoolDetails, filters)
+            queryset = apply_filters(SubjectMaster, filters)
 
             # Serialize the filtered data
-            serializer = schoolDetailsSerializer(queryset, many=True)
+            serializer = SubjectMasterSerializer(queryset, many=True)
             return Response({"success": True, "data": serializer.data}, status=200)
 
         except Exception as e:
