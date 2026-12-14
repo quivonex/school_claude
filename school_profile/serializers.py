@@ -128,6 +128,12 @@ class schoolDetailsSerializer(serializers.ModelSerializer):
                     )
                 })
 
+            # Reject inconsistent imported geography rather than saving a wrong hierarchy.
+            if (location.district_id and location.district.state_id != location.state_id) or (
+                location.taluka_id and (location.taluka.district_id != location.district_id or location.taluka.state_id != location.state_id)
+            ):
+                raise serializers.ValidationError({"location_id": "Location master has inconsistent geography. Contact the super admin."})
+
             # Automatically map location fields
             attrs["country"] = location.country
             attrs["state"] = location.state

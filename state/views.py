@@ -399,103 +399,52 @@ class TalukaDeleteAPIView(APIView):
 
 
 class PincodeLookupAPIView(APIView):
-
     permission_classes = [AllowAny]
 
     def post(self, request):
+        from django.db.models import Q
 
-        pincode = str(
-            request.data.get("pincode", "")
-        ).strip()
-
+        pin = str(request.data.get("pincode") or "").strip()
         query = str(request.data.get("query") or "").strip()[:100]
+        if pin and not re.fullmatch(r"[1-9][0-9]{1,5}", pin):
+            return Response({"status": "error", "message": "Enter 2 to 6 digits of a valid pincode."}, status=400)
+        if not pin and len(query) < 2:
+            return Response({"status": "error", "message": "Enter a pincode or at least 2 characters of a locality name."}, status=400)
+        try:
+            offset = int(str(request.data.get("offset", 0)))
+            if offset < 0 or offset > 200000:
+                raise ValueError()
+        except (TypeError, ValueError):
+            return Response({"status": "error", "message": "Invalid search offset."}, status=400)
 
-        # Allow a locality-name search even when PIN is empty.
-        if not pincode and len(query) < 2:
-            return Response(
-                {
-                    "status": "error",
-                    "message": "Enter a pincode or at least 2 characters of a locality name."
-                },
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        # Pincode validation
-        if pincode and not re.fullmatch(r"[1-9][0-9]{1,5}", pincode):
-            return Response(
-                {
-                    "status": "error",
-                    "message": "Enter 2 to 6 digits of a valid pincode."
-                },
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        # Fetch locations from database
         locations = LocationMaster.objects.filter(
-            pincode__startswith=pincode,
-            is_active=True,
-            flag=True
-        ).select_related(
-            "state",
-            "district",
-            "taluka"
-        ).order_by(
-            "locality",
-            "office_name"
-        )
-
-        # Keep full-PIN lookups complete. Limit only broad prefix searches.
-        partial = len(pincode) < 6
-        if partial:
-            from django.db.models import Q
-
-            if query:
-                locations = locations.filter(
-                    Q(locality__icontains=query)
-                    | Q(office_name__icontains=query)
-                    | Q(district__district_name__icontains=query)
-                    | Q(taluka__taluka_name__icontains=query)
-                    | Q(pincode__startswith=query)
-                )
-            locations = locations.order_by("pincode", "locality", "office_name", "id")
-            rows = list(locations[:51])
-            has_more = len(rows) > 50
-            locations = rows[:50]
-        else:
-            has_more = False
-
-        serializer = LocationMasterSerializer(
-            locations,
-            many=True
-        )
-
-        data = serializer.data
-
-        # Pincode not found
-        if not data and not partial:
-            return Response(
-                {
-                    "status": "error",
-                    "message": "No location found for this pincode.",
-                    "pincode": pincode,
-                    "count": 0,
-                    "data": []
-                },
-                status=status.HTTP_404_NOT_FOUND
+            pincode__startswith=pin, is_active=True, flag=True
+        ).select_related("state", "district", "taluka").order_by("pincode", "locality", "office_name", "id")
+        if query:
+            locations = locations.filter(
+                Q(locality__icontains=query) | Q(office_name__icontains=query)
+                | Q(district__district_name__icontains=query)
+                | Q(taluka__taluka_name__icontains=query) | Q(pincode__startswith=query)
             )
+        # Preserve complete exact-PIN lookups for old clients and school editing.
+        paginated = len(pin) < 6 or bool(query)
+        if paginated:
+            rows = list(locations[offset:offset + 51])
+            has_more = len(rows) > 50
+            rows = rows[:50]
+        else:
+            rows = list(locations)
+            has_more = False
+        data = LocationMasterSerializer(rows, many=True).data
+        if not data and not paginated:
+            return Response({"status": "error", "message": "No location found for this pincode.", "pincode": pin, "count": 0, "data": []}, status=404)
+        return Response({
+            "status": "success", "message": "Location data fetched successfully.",
+            "pincode": pin, "count": len(data), "has_more": has_more,
+            "next_offset": offset + len(data) if has_more else None, "data": data,
+        })
 
-        return Response(
-            {
-                "status": "success",
-                "message": "Location data fetched successfully.",
-                "pincode": pincode,
-                "count": len(data),
-                "has_more": has_more,
-                "data": data
-            },
-            status=status.HTTP_200_OK
-        )            
-        
+
 class PincodeSearchAPIView(APIView):
 
     permission_classes = [AllowAny]

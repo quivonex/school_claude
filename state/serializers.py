@@ -99,6 +99,13 @@ class ManualLocationSerializer(serializers.Serializer):
     district_name = serializers.CharField(max_length=100)
     taluka_name = serializers.CharField(max_length=100)
 
+    def validate(self, attrs):
+        for key in ("locality", "district_name", "taluka_name"):
+            attrs[key] = " ".join(attrs[key].split())
+            if not attrs[key]:
+                raise serializers.ValidationError({key: "Name is required."})
+        return attrs
+
     @staticmethod
     def active_master(model, name_field, name, **scope):
         # Never silently reactivate a deleted master or overwrite imported data.
@@ -123,9 +130,12 @@ class ManualLocationSerializer(serializers.Serializer):
             taluka = self.active_master(
                 Taluka, "taluka_name", validated_data["taluka_name"], district=district, state=state
             )
+            if district.state_id != state.pk or taluka.state_id != state.pk or taluka.district_id != district.pk:
+                raise serializers.ValidationError({"taluka_name": "District and taluka must belong to the selected state."})
             scope = dict(pincode=validated_data["pincode"], state=state, district=district, taluka=taluka)
-            existing = LocationMaster.objects.filter(
-                **scope, locality__iexact=validated_data["locality"]
+            from django.db.models import Q
+            existing = LocationMaster.objects.filter(**scope).filter(
+                Q(locality__iexact=validated_data["locality"]) | Q(office_name__iexact=validated_data["locality"], locality__isnull=True)
             ).order_by("id").first()
             if existing:
                 if not existing.is_active or not existing.flag:
