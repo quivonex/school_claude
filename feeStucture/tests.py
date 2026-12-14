@@ -19,3 +19,25 @@ class FeeValidationTests(SimpleTestCase):
 
     def test_pdf_template_exists(self):
         self.assertIsNotNone(get_template('fee.html'))
+
+
+from .bulk_assignment import BulkFeeAssignmentSerializer
+
+
+class BulkFeeAssignmentValidationTests(SimpleTestCase):
+    def payload(self, **kwargs):
+        return dict(school=1, classroom_id=2, Year=3, fee_structure=4, **kwargs)
+
+    def test_requires_selection(self):
+        self.assertFalse(BulkFeeAssignmentSerializer(data=self.payload()).is_valid())
+
+    def test_all_and_selection_are_exclusive(self):
+        self.assertFalse(BulkFeeAssignmentSerializer(data=self.payload(assign_all=True, student_ids=[1])).is_valid())
+
+    def test_selected_ids_deduplicated(self):
+        serializer = BulkFeeAssignmentSerializer(data=self.payload(student_ids=[1, 1, 2]))
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        self.assertEqual(serializer.validated_data['student_ids'], [1, 2])
+
+    def test_all(self):
+        self.assertTrue(BulkFeeAssignmentSerializer(data=self.payload(assign_all=True)).is_valid())

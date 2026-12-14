@@ -423,6 +423,7 @@ POLICY = {
     'feeStucture/update-fee-structure/':        ADMINS,
     'feeStucture/fee-structure-retrieve-id/':   SCHOOL_ALL_READ,
     'feeStucture/fee-record/create/':           ADMINS,
+    'feeStucture/fee-record/bulk-assign/':      ADMINS,
     'feeStucture/fee-record/update/':           ADMINS,
     'feeStucture/fee-record/retrieve_student/': SCHOOL_ALL_READ,
     'feeStucture/fee-record/retrieveId/':       STAFF_READ,
