@@ -1,6 +1,8 @@
 from decimal import Decimal
 from django.db import transaction
 from django.db.models import Sum
+from django.utils import timezone
+from marksheet.models import AcademicYear
 from rest_framework import serializers
 from .models import FeeStructure, FeeInstallment, FeeRecordDetail
 from school_profile.models import schoolDetails
@@ -57,16 +59,21 @@ class FeeStructureSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'standard': 'Another fee structure already exists for this standard and year.'})
         if 'school' in validated_data and validated_data['school'] != instance.school:
             raise serializers.ValidationError({'school': 'School cannot be changed.'})
-        changed = any(
-            key in validated_data and (validated_data[key] or ZERO) != (getattr(instance, key) or ZERO)
-            for key in FEE_HEADS
-        ) or any(key in validated_data and validated_data[key] != getattr(instance, key) for key in ('year', 'standard'))
-        if FeeRecordDetail.all_objects.filter(fee_structure=instance).exists():
-            if changed:
-                raise serializers.ValidationError({'Total_amount': 'This structure is already assigned. Existing student balances are preserved; contact the administrator for an audited fee revision.'})
-        else:
-            validated_data['Total_amount'] = fee_total({key: validated_data.get(key, getattr(instance, key)) for key in FEE_HEADS})
-        return super().update(instance, validated_data)
+        records = FeeRecordDetail.all_objects.filter(fee_structure=instance)
+        if not year or year.status != AcademicYear.Status.OPEN or not year.is_active:
+            raise serializers.ValidationError({'year': 'Fee revisions require an open academic year.'})
+        if records.exists() and (year.pk != instance.year_id or standard != instance.standard):
+            raise serializers.ValidationError({'standard': 'Assigned structures cannot change class or academic year.'})
+        validated_data['Total_amount'] = fee_total({key: validated_data.get(key, getattr(instance, key)) for key in FEE_HEADS})
+        updated = super().update(instance, validated_data)
+        for record in records.select_for_update():
+            paid = record.paying_amount or ZERO
+            record.pending_fee = max(updated.Total_amount - paid, ZERO)
+            record.is_paid = paid >= updated.Total_amount
+            record.status = 'complete' if record.is_paid else 'incomplete'
+            record.updated_at = timezone.now()
+            record.save(update_fields=['pending_fee', 'is_paid', 'status', 'updated_at'])
+        return updated
 
 
 class FeeInstallmentSerializer(serializers.ModelSerializer):
@@ -123,6 +130,11 @@ class FeeInstallmentSerializer(serializers.ModelSerializer):
 
 
 class FeeRecordDetailSerializer(serializers.ModelSerializer):
+    excess_amount = serializers.SerializerMethodField()
+
+    def get_excess_amount(self, obj):
+        return str(max((obj.paying_amount or ZERO) - (obj.fee_structure.Total_amount or ZERO), ZERO))
+
     installments = FeeInstallmentSerializer(many=True, read_only=True)
     class Meta:
         model = FeeRecordDetail
@@ -131,6 +143,11 @@ class FeeRecordDetailSerializer(serializers.ModelSerializer):
 
 
 class FeeRecordDetailSerializer2(serializers.ModelSerializer):
+    excess_amount = serializers.SerializerMethodField()
+
+    def get_excess_amount(self, obj):
+        return str(max((obj.paying_amount or ZERO) - (obj.fee_structure.Total_amount or ZERO), ZERO))
+
     student = serializers.StringRelatedField()
     class Meta:
         model = FeeRecordDetail
