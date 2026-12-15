@@ -41,3 +41,34 @@ class BulkFeeAssignmentValidationTests(SimpleTestCase):
 
     def test_all(self):
         self.assertTrue(BulkFeeAssignmentSerializer(data=self.payload(assign_all=True)).is_valid())
+
+
+from django.test import TestCase
+from scripts.helpers import make_school, make_classroom, make_student
+from marksheet.models import AcademicYear
+from .models import FeeStructure, FeeRecordDetail
+from .automatic import sync_structure
+
+
+class AutomaticFeeTests(TestCase):
+    def test_existing_and_new_students_get_fee_once(self):
+        school = make_school()
+        year = AcademicYear.objects.create(school=school, year_range='2026-2027')
+        room = make_classroom(school, standard='5th', academic_year=year.year_range)
+        first = make_student(school, classroom=room)
+        structure = FeeStructure.objects.create(school=school, year=year, standard='5th', Total_amount=Decimal('1500'))
+        second = make_student(school, classroom=room, username='secondfee', aadhar='222233334444')
+        sync_structure(structure.pk)
+        records = FeeRecordDetail.objects.filter(fee_structure=structure)
+        self.assertEqual(set(records.values_list('student_id', flat=True)), {first.pk, second.pk})
+        self.assertEqual(records.count(), 2)
+        self.assertTrue(all(r.pending_fee == Decimal('1500') and r.paying_amount == 0 for r in records))
+
+    def test_other_school_and_closed_year_are_not_assigned(self):
+        school, other = make_school(), make_school()
+        year = AcademicYear.objects.create(school=school, year_range='2026-2027', status='CLOSED')
+        room = make_classroom(other, standard='5th', academic_year='2026-2027')
+        make_student(other, classroom=room)
+        structure = FeeStructure.objects.create(school=school, year=year, standard='5th', Total_amount=Decimal('1500'))
+        self.assertEqual(sync_structure(structure.pk), 0)
+        self.assertFalse(FeeRecordDetail.objects.filter(fee_structure=structure).exists())

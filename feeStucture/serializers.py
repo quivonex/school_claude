@@ -33,13 +33,28 @@ class FeeStructureSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'Total_amount': 'Total exceeds the supported amount.'})
         return attrs
 
+    @transaction.atomic
     def create(self, validated_data):
+        school, year = validated_data.get('school'), validated_data.get('year')
+        standard = (validated_data.get('standard') or '').strip()
+        if not school or not year or not standard:
+            raise serializers.ValidationError('School, academic year and standard are required.')
+        schoolDetails.objects.select_for_update().get(pk=school.pk)
+        if FeeStructure.all_objects.filter(school=school, year=year, standard__iexact=standard).exists():
+            raise serializers.ValidationError({'standard': 'A fee structure already exists for this standard and academic year.'})
+        validated_data['standard'] = standard
         validated_data['Total_amount'] = fee_total(validated_data)
         return super().create(validated_data)
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        if instance.school_id:
+            schoolDetails.objects.select_for_update().get(pk=instance.school_id)
         instance = FeeStructure.objects.select_for_update().get(pk=instance.pk)
+        year = validated_data.get('year', instance.year)
+        standard = (validated_data.get('standard', instance.standard) or '').strip()
+        if instance.school_id and year and standard and FeeStructure.all_objects.filter(school_id=instance.school_id, year=year, standard__iexact=standard).exclude(pk=instance.pk).exists():
+            raise serializers.ValidationError({'standard': 'Another fee structure already exists for this standard and year.'})
         if 'school' in validated_data and validated_data['school'] != instance.school:
             raise serializers.ValidationError({'school': 'School cannot be changed.'})
         changed = any(
@@ -48,7 +63,7 @@ class FeeStructureSerializer(serializers.ModelSerializer):
         ) or any(key in validated_data and validated_data[key] != getattr(instance, key) for key in ('year', 'standard'))
         if FeeRecordDetail.all_objects.filter(fee_structure=instance).exists():
             if changed:
-                raise serializers.ValidationError({'Total_amount': 'This structure is already assigned. Create a new structure for revised fees; existing student balances are preserved.'})
+                raise serializers.ValidationError({'Total_amount': 'This structure is already assigned. Existing student balances are preserved; contact the administrator for an audited fee revision.'})
         else:
             validated_data['Total_amount'] = fee_total({key: validated_data.get(key, getattr(instance, key)) for key in FEE_HEADS})
         return super().update(instance, validated_data)

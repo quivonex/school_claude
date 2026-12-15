@@ -1,3 +1,4 @@
+from .automatic import AutomaticFeeSyncAPIView
 from .bulk_assignment import BulkFeeAssignAPIView
 from school_attendance.academic_year import students_for_class, current_class_values
 from marksheet.models import AcademicYear

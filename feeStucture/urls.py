@@ -9,6 +9,7 @@ urlpatterns = [
     path('fee-structure-retrieve-id/', views.FeeStructureRetrieveByIdView.as_view()),
 # FeeStructureRetrieveByIdView
 
+    path('fee-record/auto-sync/', views.AutomaticFeeSyncAPIView.as_view(), name='fee-record-auto-sync'),
     path('fee-record/bulk-assign/', views.BulkFeeAssignAPIView.as_view(), name='fee-record-bulk-assign'),
     path('fee-record/create/', views.FeeRecordCreateAPIView.as_view(), name='fee-record-create'),
     path('fee-record/update/', views.UpdateFeeRecordView.as_view(), name='fee-record-update'),
