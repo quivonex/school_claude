@@ -20,7 +20,7 @@ def sync_structure(structure_id, student_id=None, classroom_id=None):
     if not initial or not initial.school_id or not initial.year_id:
         return 0
     # Coordinate with both old assignment endpoints and payment writes.
-    schoolDetails.all_objects.select_for_update().get(pk=initial.school_id)
+    schoolDetails.objects.select_for_update().get(pk=initial.school_id)
     structure = FeeStructure.all_objects.select_for_update().get(pk=structure_id)
     year = AcademicYear.all_objects.filter(pk=structure.year_id, school_id=structure.school_id,
                                            status=AcademicYear.Status.OPEN, is_active=True).first()
